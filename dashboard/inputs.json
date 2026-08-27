@@ -1,0 +1,85 @@
+{
+  "_comment": "Synthetic public sample data. Replace locally, regenerate data.js, and never commit live operating data.",
+  "sample": true,
+  "owner": "Gemifi Team — Sample Data",
+  "business": [
+    {"label": "Paying users", "value": 0, "prev": 0, "fmt": "int", "placeholder": true, "sub": "Connect a billing source", "source": "stripe"},
+    {"label": "MRR", "value": 0, "prev": 0, "fmt": "usd", "placeholder": true, "sub": "Connect a billing source", "source": "stripe"},
+    {"label": "Free trials (active)", "value": 0, "prev": 0, "fmt": "int", "placeholder": true, "sub": "Connect the application database", "source": "app-db"},
+    {"label": "Trial → paid", "value": 0, "prev": 0, "fmt": "pct", "placeholder": true, "sub": "No sample conversion data", "source": "app-db"}
+  ],
+  "weekly": {
+    "weekOf": "2026-01-05",
+    "rows": [
+      {"label": "Outreaches sent", "value": 0, "goal": 50, "kind": "count", "placeholder": true},
+      {"label": "LinkedIn posts", "value": 0, "goal": 3, "kind": "count", "placeholder": true},
+      {"label": "Demos booked", "value": 0, "goal": 3, "kind": "count", "placeholder": true},
+      {"label": "Demos held", "value": 0, "goal": 2, "kind": "count", "placeholder": true},
+      {"label": "New free trials", "value": 0, "goal": 5, "kind": "count", "placeholder": true},
+      {"label": "New paying users", "value": 0, "goal": 1, "kind": "count", "placeholder": true}
+    ]
+  },
+  "kpis": [
+    {"label": "LinkedIn followers", "current": 0, "target": 1000, "channel": "LinkedIn", "window": "90 days", "approx": true},
+    {"label": "Newsletter subscribers", "current": 0, "target": 250, "channel": "Newsletter", "window": "90 days", "approx": true},
+    {"label": "Inbound demos / mo", "current": 0, "target": 10, "channel": "All channels", "window": "90 days", "approx": true},
+    {"label": "Website visitors / day", "current": 0, "target": 25, "channel": "Website", "window": "30 days", "approx": true},
+    {"label": "Conf. leads / event", "current": 0, "target": 20, "channel": "Conferences", "window": "Per event", "approx": true}
+  ],
+  "funnel_manual": {"sequenced": 0, "replied": 0, "demos": 0, "_note": "Synthetic sample values."},
+  "workstreams": [
+    {
+      "key": "outbound", "name": "Outbound", "accent": "#5600ff", "icon": "send", "status": "Sample", "statusKind": "warn",
+      "blurb": "Prospecting, CRM qualification, and reviewed follow-up drafts.",
+      "stats": [{"k": "Enriched", "v": "auto:enriched"}, {"k": "In CRM", "v": "auto:attio"}, {"k": "Sequenced", "v": "auto:sequenced"}, {"k": "Touches", "v": "4"}],
+      "blocker": "Replace sample values and configure read-only integrations."
+    },
+    {
+      "key": "enterprise", "name": "Enterprise / Firms", "accent": "#16334a", "icon": "building", "status": "auto", "statusKind": "warn",
+      "blurb": "Firm-approval pipeline and next actions.",
+      "stats": [{"k": "Firms tracked", "v": "auto:firms_total"}, {"k": "Champion", "v": "auto:firms_champion"}, {"k": "Security review", "v": "auto:firms_review"}, {"k": "Not started", "v": "auto:firms_none"}],
+      "blocker": "Connect an approved firm-tracking source."
+    },
+    {
+      "key": "content", "name": "Content", "accent": "#007D58", "icon": "edit", "status": "Sample", "statusKind": "warn",
+      "blurb": "Educational content and advisor-practice insights.",
+      "stats": [{"k": "Followers", "v": "0"}, {"k": "Drafts ready", "v": "auto:drafts"}, {"k": "Published", "v": "0"}, {"k": "Ideas", "v": "0"}],
+      "blocker": "Add a content source."
+    },
+    {
+      "key": "newsletter", "name": "Newsletter", "accent": "#f38a31", "icon": "mail", "status": "Sample", "statusKind": "warn",
+      "blurb": "Deeper educational dives and curated insights.",
+      "stats": [{"k": "Subscribers", "v": "0"}, {"k": "Issues drafted", "v": "0"}, {"k": "Sent", "v": "0"}, {"k": "Open rate", "v": "—"}],
+      "blocker": "Configure the newsletter connector."
+    },
+    {
+      "key": "conferences", "name": "Conferences", "accent": "#028f66", "icon": "ticket", "status": "auto", "statusKind": "warn",
+      "blurb": "Speaking, exhibiting, and post-event follow-up.",
+      "stats": [{"k": "Leads captured", "v": "auto:conf_leads"}, {"k": "Events done", "v": "auto:conf_done"}, {"k": "Upcoming", "v": "auto:conf_upcoming"}, {"k": "Spend", "v": "$0"}],
+      "blocker": "Add event data locally."
+    },
+    {
+      "key": "demos", "name": "Demos", "accent": "#007D58", "icon": "play", "status": "No sample records", "statusKind": "warn",
+      "blurb": "Prospect qualification and reviewed follow-up drafts.",
+      "stats": [{"k": "Booked", "v": "0"}, {"k": "Target / mo", "v": "10"}, {"k": "Held", "v": "0"}, {"k": "Won", "v": "0"}],
+      "blocker": "Import or create a sample prospect."
+    }
+  ],
+  "conferences": [
+    {"event": "Sample Industry Conference", "date": "TBD", "loc": "TBD", "status": "proposed", "kind": "Speaking opportunity", "cost": "TBD", "booth": "TBD", "hotel": "TBD", "flights": "TBD", "registration": "TBD", "travel_days": "TBD", "attendees": "TBD", "speaking": "TBD", "itin_inputs": "Synthetic example only", "leads": 0}
+  ],
+  "actions_manual": [
+    {"title": "Replace public sample data", "due": "someday", "priority": "med", "area": "Setup", "note": "Keep real operating data outside the public repository."}
+  ],
+  "principles": [
+    {"title": "Educational first, promotional second", "detail": "Teach the equity-comp topic before mentioning the product."},
+    {"title": "Ground claims in real workflows", "detail": "Distinguish shipped capabilities from specs and roadmap items."},
+    {"title": "Make the complex accessible", "detail": "Help a busy advisor understand the point quickly."}
+  ],
+  "principles_people": [],
+  "pulse": [],
+  "hiring": {"_comment": "Public sample with no live job postings.", "linkedin_jobs_url": "", "roles": []},
+  "support": {"tickets": []},
+  "analytics": {"errors": [], "total": 0, "live": false},
+  "firm_action_window_days": 30
+}

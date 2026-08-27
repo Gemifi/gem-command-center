@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<title>Gemifi · Command Center</title>
+<style>
+  :root{
+    --green:#007D58; --green-2:#00946a; --bright:#67ED66;
+    --navy:#1c2b3b; --navy-2:#16334a; --paper:#FAF7F0;
+    --orange:#f38a31; --purple:#5600ff; --teal:#028f66;
+    --ink:#1c2b3b; --muted:#64778a; --line:#e7e3d9;
+    --bg:#eceae2; --card:#ffffff;
+    --good:#0a8a4f; --warn:#c9791b; --bad:#c0392b;
+    --shadow:0 1px 2px rgba(28,43,59,.06),0 6px 20px rgba(28,43,59,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;
+    font-size:14px; line-height:1.45;
+  }
+  a{color:inherit}
+  .wrap{max-width:1280px; margin:0 auto; padding:0 24px 64px}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    background:linear-gradient(120deg,var(--navy) 0%, #233649 70%, #1d3a4a 100%);
+    color:#fff; border-bottom:3px solid var(--green);
+  }
+  .topbar .wrap{padding-top:18px; padding-bottom:18px; display:flex; align-items:center; gap:18px}
+  .brand{display:flex; align-items:center; gap:12px}
+  .logo{width:34px;height:34px;border-radius:9px;background:var(--green);
+    display:grid;place-items:center;font-weight:800;color:#fff;box-shadow:0 0 0 3px rgba(103,237,102,.25)}
+  .brand h1{font-size:17px;margin:0;letter-spacing:.2px;font-weight:700}
+  .brand .sub{font-size:12px;color:#a9bccb;margin-top:1px}
+  .topbar .spacer{flex:1}
+  .search{
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+    color:#dfe9f0;border-radius:9px;padding:8px 12px;font-size:13px;min-width:230px;
+  }
+  .search::placeholder{color:#8ea4b5}
+  .asof{font-size:12px;color:#b7c8d5;text-align:right}
+  .asof b{color:#fff}
+
+  /* ---------- Section ---------- */
+  .sec{margin-top:30px}
+  .sec-head{display:flex;align-items:baseline;gap:10px;margin:0 2px 12px}
+  .sec-head h2{font-size:13px;margin:0;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
+  .sec-head .hint{font-size:12px;color:var(--muted)}
+  .sec-head .src{margin-left:auto;font-size:11px;color:#9aa9b6;font-style:italic}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+
+  /* ---------- Business headline tiles ---------- */
+  .biz{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .btile{padding:16px 17px;position:relative;border-top:3px solid var(--green)}
+  .btile .lab{font-size:12px;color:var(--muted);font-weight:650;display:flex;align-items:center;gap:6px}
+  .btile .big{font-size:30px;font-weight:800;letter-spacing:-1px;margin:8px 0 2px}
+  .btile .sub{font-size:11.5px;color:#9aa9b6}
+  .delta{font-size:11.5px;font-weight:800;padding:2px 7px;border-radius:99px;display:inline-flex;gap:3px;align-items:center}
+  .d-up{background:#e8f5ec;color:var(--good)} .d-dn{background:#fcebe9;color:var(--bad)} .d-flat{background:#eef1f4;color:var(--muted)}
+  .mockchip{font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#b08a3c;
+    background:#fbf3df;border:1px solid #f0e2bf;padding:1px 5px;border-radius:5px}
+  .livechip{font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--good);
+    background:#e8f5ec;border:1px solid #c7e6d2;padding:1px 6px 1px 5px;border-radius:5px;display:inline-flex;gap:4px;align-items:center}
+  .livechip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--good);
+    box-shadow:0 0 0 0 rgba(10,138,79,.5);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(10,138,79,.45)}70%{box-shadow:0 0 0 5px rgba(10,138,79,0)}100%{box-shadow:0 0 0 0 rgba(10,138,79,0)}}
+  .btile .row{display:flex;align-items:center;justify-content:space-between;margin-top:4px}
+  .spark{display:block;width:100%;height:22px;margin-top:10px;opacity:.9}
+
+  /* ---------- Weekly scorecard ---------- */
+  .wk{padding:14px 16px}
+  .wk .wkhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .wk .wkhead b{font-size:13px} .wk .wkhead span{font-size:11px;color:var(--muted)}
+  .wkrow{display:flex;align-items:center;gap:12px;padding:8px 0}
+  .wkrow + .wkrow{border-top:1px solid #f3f0e7}
+  .wkrow .wl{width:140px;flex:none;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .wkrow .wt{flex:1;height:9px;background:#eef1ee;border-radius:99px;overflow:hidden}
+  .wkrow .wt > i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--bright));transition:width .9s cubic-bezier(.2,.8,.2,1)}
+  .wkrow .wt.zero{background:repeating-linear-gradient(45deg,#eef0ec,#eef0ec 5px,#f6f7f4 5px,#f6f7f4 10px)}
+  .wkrow .wv{width:78px;flex:none;text-align:right;font-size:12.5px}
+  .wkrow .wv b{font-weight:800} .wkrow .wv span{color:var(--muted)}
+  .wkrow .wn{font-size:11px;color:#9aa9b6;width:0;white-space:nowrap;overflow:visible}
+
+  /* ---------- KPI strip ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .kpi{padding:14px 15px}
+  .kpi .lab{font-size:12px;color:var(--muted);font-weight:600}
+  .kpi .num{font-size:24px;font-weight:800;margin:6px 0 2px;letter-spacing:-.5px}
+  .kpi .num small{font-size:13px;color:var(--muted);font-weight:600}
+  .kpi .meta{font-size:11px;color:#9aa9b6;margin-bottom:9px}
+  .bar{height:7px;border-radius:99px;background:#eef1ee;overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--bright));
+    width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .bar.over > i{background:linear-gradient(90deg,var(--teal),var(--bright))}
+
+  /* ---------- Two column ---------- */
+  .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start}
+
+  /* ---------- Funnel ---------- */
+  .funnel{padding:16px 18px}
+  .frow{display:flex;align-items:center;gap:12px;padding:7px 0}
+  .frow .name{width:150px;font-size:12.5px;color:var(--ink);font-weight:600;flex:none}
+  .frow .track{flex:1;height:26px;background:#f4f6f3;border-radius:8px;position:relative;overflow:hidden}
+  .frow .track > i{position:absolute;inset:0;width:0;border-radius:8px;
+    background:linear-gradient(90deg,var(--navy-2),var(--green));transition:width .9s cubic-bezier(.2,.8,.2,1)}
+  .frow .val{position:absolute;right:9px;top:0;height:26px;display:flex;align-items:center;
+    font-size:12px;font-weight:800;color:#fff;mix-blend-mode:normal}
+  .frow.zero .track > i{background:repeating-linear-gradient(45deg,#e3e7e3,#e3e7e3 6px,#eef1ee 6px,#eef1ee 12px)}
+  .frow.zero .val{color:var(--muted)}
+  .frow .hint{font-size:11px;color:#9aa9b6;width:0;overflow:visible;white-space:nowrap}
+  .bottleneck{margin:10px 4px 2px;font-size:12px;color:var(--warn);display:flex;gap:7px;align-items:flex-start}
+
+  /* ---------- Action queue ---------- */
+  .queue{padding:8px}
+  .act{display:flex;gap:11px;padding:11px 10px;border-radius:10px;align-items:flex-start}
+  .act + .act{border-top:1px solid #f0ede4}
+  .act:hover{background:#faf9f5}
+  .pill{flex:none;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;
+    padding:3px 7px;border-radius:6px;margin-top:1px;white-space:nowrap}
+  .p-now{background:#fdecea;color:var(--bad)}
+  .p-high{background:#fdf0e3;color:var(--warn)}
+  .p-med{background:#eaf3ee;color:var(--good)}
+  .p-low{background:#eef1f4;color:var(--muted)}
+  .act .body{flex:1;min-width:0}
+  .act .t{font-size:13px;font-weight:650;line-height:1.3}
+  .act .n{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .act .meta{display:flex;gap:8px;margin-top:4px;align-items:center}
+  .tag{font-size:10.5px;color:#7c8b98;background:#f1f3f0;border-radius:5px;padding:1px 6px;font-weight:600}
+  .due{font-size:11px;font-weight:700;color:var(--muted)}
+  .due.soon{color:var(--bad)}
+  .chk{width:16px;height:16px;border:1.6px solid #cdd6cf;border-radius:5px;flex:none;margin-top:2px;cursor:pointer;background:#fff;position:relative}
+  .chk:hover{border-color:var(--green)}
+  .chk.on{background:var(--green);border-color:var(--green)}
+  .chk.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .act.done{opacity:.5}
+  .act.done .t{text-decoration:line-through}
+  .act .del{margin-left:auto;color:#c3ccd2;cursor:pointer;font-size:13px;padding:0 2px;align-self:flex-start}
+  .act .del:hover{color:var(--bad)}
+  .done-drawer{border-top:1px solid #f0ede4;margin-top:8px;padding-top:8px}
+  .done-drawer summary{cursor:pointer;color:var(--muted);font-size:12px;font-weight:800;padding:7px 10px;list-style:none;display:flex;align-items:center;gap:8px}
+  .done-drawer summary::-webkit-details-marker{display:none}
+  .done-drawer summary::before{content:"›";font-size:16px;line-height:1;color:#9aa9b6;transform:rotate(0deg);transition:transform .15s ease}
+  .done-drawer[open] summary::before{transform:rotate(90deg)}
+  .done-drawer .done-meta{margin-left:auto;font-size:11px;font-weight:700;color:#9aa9b6}
+  .queue-empty{padding:14px 10px;color:#9aa9b6;font-size:12.5px}
+  .addbar{display:flex;gap:8px;padding:11px 11px 7px;border-bottom:1px solid #f0ede4}
+  .addbar input{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;background:#faf9f5}
+  .addbar input:focus{outline:none;border-color:var(--green);background:#fff}
+  .addbar button{border:none;background:var(--green);color:#fff;font-weight:700;font-size:13px;border-radius:8px;padding:8px 14px;cursor:pointer}
+  .addbar button:hover{background:var(--green-2)}
+
+  /* ---------- Workstreams ---------- */
+  .streams{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .stream{padding:15px 16px;position:relative;overflow:hidden}
+  .stream .top{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .stream .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;color:#fff}
+  .stream h3{font-size:14px;margin:0;font-weight:700}
+  .stream .blurb{font-size:12px;color:var(--muted);margin:6px 0 12px;min-height:32px}
+  .stat{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-bottom:12px}
+  .stat .s{display:flex;justify-content:space-between;border-bottom:1px dashed #eee7d9;padding-bottom:3px}
+  .stat .s .k{font-size:11.5px;color:var(--muted)}
+  .stat .s .v{font-size:12.5px;font-weight:800}
+  .sbadge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px}
+  .sb-good{background:#e8f5ec;color:var(--good)}
+  .sb-warn{background:#fbf0e1;color:var(--warn)}
+  .sb-bad{background:#fcebe9;color:var(--bad)}
+  .blocker{font-size:11px;color:#8a98a4;display:flex;gap:6px;align-items:flex-start;border-top:1px solid #f1ede3;padding-top:9px}
+
+  /* ---------- Firm board ---------- */
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .col{background:#f6f5ef;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .col h4{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+    display:flex;justify-content:space-between}
+  .col h4 b{color:var(--ink)}
+  .firm{background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 10px;margin-bottom:9px;box-shadow:0 1px 1px rgba(28,43,59,.04)}
+  .firm .fn{font-size:13px;font-weight:700}
+  .firm .fmeta{display:flex;gap:6px;margin:5px 0 4px;flex-wrap:wrap}
+  .tier{font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px}
+  .t1{background:#e7f3ec;color:var(--green)} .t2{background:#fdf0e3;color:var(--warn)} .t3{background:#eef1f4;color:var(--muted)}
+  .model{font-size:10px;color:#8a98a4;background:#f1f3f0;padding:1px 6px;border-radius:5px;font-weight:600}
+  .firm .fnext{font-size:11px;color:var(--muted)}
+  .firm .ftar{font-size:10.5px;color:#9aa9b6;margin-top:3px;font-weight:600}
+
+  /* ---------- Conferences ---------- */
+  .conf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+  .conf{padding:14px 15px}
+  .conf .ce{font-size:14px;font-weight:800}
+  .conf .cd{font-size:12px;color:var(--muted);margin:2px 0 8px}
+  .conf .cstat{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:6px;display:inline-block}
+  .cs-done{background:#e8f5ec;color:var(--good)}
+  .cs-signed{background:#eaf0fb;color:var(--purple)}
+  .cs-proposed{background:#fbf0e1;color:var(--warn)}
+  .conf .crow{display:flex;justify-content:space-between;font-size:12px;border-top:1px solid #f1ede3;padding-top:7px;margin-top:9px}
+  .conf .crow span{color:var(--muted)}
+  .conf .crow b{font-weight:800;text-align:right;min-width:0}
+
+  /* ---------- footer ---------- */
+  .foot{margin-top:34px;padding:16px 18px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:flex-start}
+  .foot code{background:#f1f3f0;padding:1px 6px;border-radius:5px;font-size:11px;color:var(--ink)}
+
+  /* ---------- Tabs ---------- */
+  .tabs{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;box-shadow:0 1px 0 rgba(28,43,59,.03)}
+  .tabs-inner{max-width:1280px;margin:0 auto;padding:0 24px;display:flex;gap:2px;overflow-x:auto}
+  .tab{appearance:none;background:none;border:none;padding:13px 13px;font-size:13px;font-weight:650;color:var(--muted);
+    cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px}
+  .tab:hover{color:var(--ink)}
+  .tab.active{color:var(--green);border-bottom-color:var(--green)}
+  .tab .cnt{font-size:10px;font-weight:800;background:#eef1ee;color:var(--muted);border-radius:99px;padding:1px 6px}
+  .tab.active .cnt{background:#e7f3ec;color:var(--green)}
+  .tab .wip{font-size:11px;line-height:1;filter:saturate(1.1)}
+  .term-fab .fab-wip{font-size:14px;line-height:1;margin-left:1px}
+  .tabpanel{display:none}
+  .tabpanel.active{display:block}
+
+  /* ---------- Dev tab ---------- */
+  .dev-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+  .cal-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;align-items:start}
+  .cal-today .card{border:1.5px solid var(--green);box-shadow:0 0 0 4px rgba(103,237,102,.10)}
+  .cal-today .sec-head h2{color:var(--green)}
+  .pr{display:flex;gap:10px;padding:10px;border-radius:10px;align-items:flex-start;text-decoration:none;color:inherit}
+  .pr+.pr{border-top:1px solid #f0ede4}
+  .pr:hover{background:#faf9f5}
+  .pr .num{font-size:12px;font-weight:800;color:var(--muted);flex:none;width:42px}
+  .pr .t{font-size:13px;font-weight:600;line-height:1.3}
+  .pr .m{font-size:11px;color:#9aa9b6;margin-top:3px;display:flex;gap:8px;align-items:center}
+  .prbadge{font-size:10px;font-weight:800;text-transform:uppercase;padding:2px 6px;border-radius:5px}
+  .pb-draft{background:#eef1f4;color:var(--muted)} .pb-ready{background:#e8f5ec;color:var(--good)} .pb-cr{background:#fdecea;color:var(--bad)}
+  .iss{display:block;padding:9px 10px;border-radius:9px;text-decoration:none;color:inherit;border:1px solid var(--line);margin-bottom:8px;background:#fff}
+  .iss:hover{border-color:var(--green)}
+  .iss .id{font-size:11px;font-weight:800;color:var(--green)}
+  .iss .t{font-size:12.5px;font-weight:600;margin-top:2px;line-height:1.3}
+  .iss .m{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap;align-items:center}
+  .pri{font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px}
+  .pri-Urgent{background:#fdecea;color:var(--bad)} .pri-High{background:#fdf0e3;color:var(--warn)}
+  .pri-None{background:#eef1f4;color:var(--muted)} .pri-Medium{background:#eef1f4;color:var(--muted)} .pri-Low{background:#eef1f4;color:var(--muted)}
+  .lbl{font-size:10px;color:#7c8b98;background:#f1f3f0;border-radius:5px;padding:1px 6px}
+  .who{font-size:10.5px;color:#9aa9b6;margin-left:auto}
+  .colhead{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:2px 2px 8px}
+
+  /* ---------- Placeholder tabs ---------- */
+  .placeholder{text-align:center;padding:60px 24px;color:var(--muted)}
+  .placeholder .ic{width:54px;height:54px;border-radius:14px;background:#eef1ee;display:grid;place-items:center;
+    margin:0 auto 16px;color:var(--green);font-size:24px}
+  .placeholder h2{font-size:18px;color:var(--ink);margin:0 0 6px}
+  .placeholder p{font-size:13px;max-width:450px;margin:0 auto}
+  .placeholder .src{font-size:12px;color:#9aa9b6;margin-top:12px}
+  .placeholder .ask{margin-top:18px;font-size:12px;color:var(--green);font-weight:700}
+
+  /* ---- Pulse editable table ---- */
+  .pulse-wrap{overflow-x:auto}
+  .pulse-table{width:100%;min-width:840px;border-collapse:collapse;font-size:12.5px;background:#fff;border-radius:14px;overflow:hidden}
+  .pulse-table th{background:var(--bright);color:var(--navy);font-weight:800;text-align:left;padding:10px 12px;border:1px solid #b6e6b0;white-space:nowrap}
+  .pulse-table td{border:1px solid var(--line);padding:8px 12px;vertical-align:top;color:var(--ink);line-height:1.45}
+  .pulse-table td[contenteditable]:hover{background:#f4fbf6;cursor:text}
+  .pulse-table td[contenteditable]:focus{outline:2px solid var(--green);outline-offset:-2px;background:#f4fbf6}
+  .pulse-table tr:hover td{background:#faf9f5}
+  .pulse-col-priority{width:15%} .pulse-col-who{width:10%} .pulse-col-added{width:9%} .pulse-col-date{width:8%} .pulse-col-links{width:13%}
+  .pulse-del{cursor:pointer;color:#c3ccd2;text-align:center;width:32px;font-weight:700}
+  .pulse-del:hover{color:var(--bad)}
+  .pulse-add{border:none;background:var(--green);color:#fff;font-weight:700;font-size:12px;border-radius:8px;padding:7px 13px;cursor:pointer}
+  .pulse-add:hover{background:var(--green-2)}
+  .pulse-cleared{margin-top:22px}
+  .pulse-cleared .pulse-table th{background:#eef1ee;color:var(--muted);border-color:var(--line)}
+  .pulse-cleared .pulse-table td{color:#687987}
+  .pulse-empty{padding:14px 16px;color:#9aa9b6;font-size:12.5px}
+
+  /* ---- Analytics error cards ---- */
+  .errcard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:12px;
+    padding:16px 18px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .errcard .errhead{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+  .errtype{font-size:16px;font-weight:800;color:var(--bad)}
+  .errcount{font-size:12px;font-weight:800;background:#fdecea;color:var(--bad);border-radius:6px;padding:2px 9px}
+  .errmsg{font-size:13.5px;color:var(--ink);line-height:1.5;word-break:break-word;margin-bottom:12px}
+  .errmeta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .errtenant{font-size:12.5px;font-weight:700;color:var(--green);background:#e8f5ec;border:1px solid #c7e6d2;border-radius:7px;padding:3px 10px}
+  .errdate{font-size:12.5px;font-weight:700;color:var(--ink);background:#eef1f4;border-radius:7px;padding:3px 10px}
+
+  /* ---------- Embedded Claude terminal ---------- */
+  .term-fab{position:fixed;right:22px;bottom:22px;z-index:50;background:var(--navy);color:#fff;
+    border:2px solid var(--green);border-radius:999px;padding:11px 17px;font-weight:700;font-size:13px;
+    box-shadow:0 6px 24px rgba(28,43,59,.28);cursor:pointer;display:flex;gap:8px;align-items:center}
+  .term-fab:hover{background:#24384b}
+  .term-fab .dot{width:8px;height:8px;border-radius:50%;background:var(--bright);animation:pulse 2s infinite}
+  .term{position:fixed;right:22px;bottom:22px;z-index:60;width:392px;max-width:calc(100vw - 28px);
+    height:564px;max-height:calc(100vh - 36px);background:#fff;border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 18px 50px rgba(28,43,59,.32);display:none;flex-direction:column;overflow:hidden}
+  .term.open{display:flex}
+  .term-head{background:var(--navy);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+  .term-head .t{font-weight:700;font-size:13px;display:flex;gap:7px;align-items:center}
+  .term-head .t .dot{width:7px;height:7px;border-radius:50%;background:var(--bright)}
+  .term-head .mode{font-size:10px;color:#9fb4c4;margin-left:auto;font-weight:600}
+  .term-head .x{cursor:pointer;color:#cbd8e2;font-size:15px;background:none;border:none}
+  .term-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;background:#f7f6f1}
+  .msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.45;
+    white-space:pre-wrap;word-break:break-word}
+  .msg.u{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:4px}
+  .msg.a{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+  .msg.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+  .msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:11.5px;text-align:center;padding:2px}
+  .msg.typing{align-self:flex-start;color:var(--muted);font-size:13px}
+  .msg .act{font-size:10.5px;color:var(--muted);margin-top:6px;border-top:1px solid #eee;padding-top:4px}
+  .term-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 9px;background:#fff}
+  .term-chips .chip{font-size:11px;border:1px solid var(--line);background:#faf9f5;border-radius:99px;
+    padding:4px 10px;cursor:pointer;color:var(--ink)}
+  .term-chips .chip:hover{border-color:var(--green);color:var(--green)}
+  .term-in{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:#fff}
+  .term-in input{flex:1;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px}
+  .term-in input:focus{outline:none;border-color:var(--green)}
+  .term-in button{background:var(--green);color:#fff;border:none;border-radius:9px;padding:0 15px;
+    font-weight:800;cursor:pointer;font-size:15px}
+  .term-in button:hover{background:var(--green-2)}
+
+  @media (max-width:980px){
+    .kpis{grid-template-columns:repeat(2,1fr)} .grid2{grid-template-columns:1fr}
+    .streams,.board,.conf-row{grid-template-columns:1fr 1fr}
+    .cal-grid{grid-template-columns:1fr}
+  }
+  @media (max-width:640px){ .kpis,.streams,.board,.conf-row{grid-template-columns:1fr} }
+</style>
+<link rel="stylesheet" href="crm.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo">G</div>
+        <div>
+          <h1>Gemifi Command Center</h1>
+          <div class="sub">Sales · Marketing · Outreach — single pane of glass</div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <input class="search" id="globalSearch" placeholder="Search demo prospects…" />
+      <div class="asof">As of <b id="asOf">—</b><br/><span id="owner">—</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs"><div class="tabs-inner" id="tabsNav"></div></nav>
+
+  <div class="wrap">
+    <div class="tabpanel active" id="tab-crm">
+      <section class="crm-head">
+        <div>
+          <div class="crm-kicker">Demo follow-up</div>
+          <h2>Prospects, meetings, and next actions</h2>
+        </div>
+        <div class="crm-mode" title="External systems are read-only and no email can be sent">
+          <span></span> Shadow mode
+        </div>
+      </section>
+
+      <section class="crm-metrics" id="crmMetrics"></section>
+
+      <section class="crm-workspace">
+        <div class="crm-toolbar">
+          <div class="crm-view-tabs" id="crmViewTabs">
+            <button class="active" data-view="today">Today</button>
+            <button data-view="pipeline">Pipeline</button>
+            <button data-view="prospects">Prospects</button>
+            <button data-view="drafts">Drafts</button>
+            <button data-view="sequences">Sequences</button>
+            <button data-view="integrations">Integrations</button>
+          </div>
+          <div class="crm-actions">
+            <button class="crm-button secondary" id="crmSync">Sync</button>
+            <button class="crm-button primary" id="crmNew">New prospect</button>
+          </div>
+        </div>
+        <div class="crm-view" id="crmView">
+          <div class="crm-loading">Loading the local CRM…</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="tabpanel" id="tab-sales">
+
+    <!-- Business headline -->
+    <section class="sec">
+      <div class="sec-head">
+        <h2>Business</h2>
+        <span class="hint">the numbers that matter most</span>
+        <span class="src" id="bizSrc">—</span>
+      </div>
+      <div class="biz" id="biz"></div>
+    </section>
+
+    <!-- Weekly scorecard -->
+    <section class="sec">
+      <div class="sec-head">
+        <h2>This Week vs Goal</h2>
+        <span class="hint" id="weekOf">—</span>
+      </div>
+      <div class="card wk" id="weekly"></div>
+    </section>
+
+    <!-- KPIs -->
+    <section class="sec">
+      <div class="sec-head">
+        <h2>90-Day Goals</h2>
+        <span class="hint">progress toward KPO targets</span>
+        <span class="src">source: exports/kpo-goals.csv</span>
+      </div>
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <!-- Funnel + Action queue -->
+    <section class="sec grid2">
+      <div>
+        <div class="sec-head">
+          <h2>Outreach Funnel</h2>
+          <span class="hint">lead → demo → opportunity</span>
+        </div>
+        <div class="card funnel" id="funnel"></div>
+        <div class="bottleneck" id="bottleneck"></div>
+      </div>
+      <div>
+        <div class="sec-head">
+          <h2>This Week</h2>
+          <span class="hint" id="actCount">—</span>
+        </div>
+        <div class="card">
+          <div class="addbar">
+            <input id="todoInput" placeholder="Add a to-do…  (Enter)" />
+            <button id="todoAdd">Add</button>
+          </div>
+          <div class="queue" id="queue"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workstreams -->
+    <section class="sec">
+      <div class="sec-head">
+        <h2>Workstreams</h2>
+        <span class="hint">status across every channel</span>
+      </div>
+      <div class="streams" id="streams"></div>
+    </section>
+
+    <!-- Firm board -->
+    <section class="sec">
+      <div class="sec-head">
+        <h2>Enterprise Firm Approvals</h2>
+        <span class="hint">distribution pipeline</span>
+        <span class="src">source: strategy/firm-approval-tracker.csv</span>
+      </div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <!-- Conferences -->
+    <section class="sec">
+      <div class="sec-head">
+        <h2>Conference Calendar</h2>
+        <span class="hint">booths &amp; speaking</span>
+        <span class="src">source: channels/conferences/conference-playbook.md</span>
+      </div>
+      <div class="conf-row" id="conferences"></div>
+    </section>
+
+    <div class="card foot" id="foot"></div>
+    </div><!-- /tab-sales -->
+
+    <div class="tabpanel" id="tab-dev"></div>
+    <div class="tabpanel" id="tab-calendar"></div>
+    <div class="tabpanel" id="tab-support"></div>
+    <div class="tabpanel" id="tab-hiring"></div>
+    <div class="tabpanel" id="tab-pulse"></div>
+    <div class="tabpanel" id="tab-marketing"></div>
+    <div class="tabpanel" id="tab-analytics"></div>
+    <div class="tabpanel" id="tab-principles"></div>
+  </div>
+
+<script src="data.js"></script>
+<script>
+/* ---- Tabs: nav + Dev panel (live PRs/Linear) + placeholders ---- */
+(function(){
+  const D = window.GEMIFI, $ = id => document.getElementById(id);
+  const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const dev = (D && D.dev) || {prs:[], issues:[], stats:{}, linear_team:'', linear_pulled:''};
+
+  const TABS = [
+    {id:'crm', label:'Demo CRM'},
+    {id:'sales', label:'Sales'},
+    {id:'calendar', label:'Calendar'},
+    {id:'support', label:'Support', wip:true},
+    {id:'hiring', label:'Hiring'},
+    {id:'dev', label:'Dev', count:(dev.prs.length + dev.issues.length)},
+    {id:'pulse', label:'Pulse'},
+    {id:'marketing', label:'Marketing'},
+    {id:'analytics', label:'Analytics'},
+    {id:'principles', label:'Principles'},
+  ];
+  const PLACE = {};  // Support & Hiring have dedicated renders below; others removed
+
+  $('tabsNav').innerHTML = TABS.map(t =>
+    `<button class="tab${t.id==='crm'?' active':''}" data-tab="${t.id}">${t.label}` +
+    `${t.count?`<span class="cnt">${t.count}</span>`:''}` +
+    `${t.wip?`<span class="wip" title="under construction">🚧</span>`:''}</button>`).join('');
+  function activate(id){
+    document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===id));
+    document.querySelectorAll('.tabpanel').forEach(p=>p.classList.toggle('active', p.id==='tab-'+id));
+    window.scrollTo({top:0});
+  }
+  $('tabsNav').querySelectorAll('.tab').forEach(b=> b.onclick=()=>activate(b.dataset.tab));
+
+  /* reusable localStorage-backed to-do widget (used by Marketing, Support, …) */
+  function mountTodos(key, ids, area, seed){
+    if(seed && localStorage.getItem(key)===null) localStorage.setItem(key, JSON.stringify(seed));
+    const get=()=>{ try{ return JSON.parse(localStorage.getItem(key))||[]; }catch(e){ return []; } };
+    const set=v=>localStorage.setItem(key, JSON.stringify(v));
+    function render(){
+      const t=get();
+      if($(ids.count)) $(ids.count).textContent = t.filter(x=>!x.done).length+' open';
+      $(ids.list).innerHTML = t.length ? t.map((it,i)=>`<div class="act ${it.done?'done':''}">
+        <div class="chk ${it.done?'on':''}" data-i="${i}"></div>
+        <div class="body"><div class="t">${esc(it.title)}</div>
+          <div class="meta"><span class="tag" style="background:#e7f3ec;color:var(--green);font-weight:700">${esc(area)}</span>
+          <span class="del" data-del="${i}" title="delete">✕</span></div></div>
+      </div>`).join('') : '<div style="padding:14px;color:#9aa9b6">No to-dos yet — add one above.</div>';
+      $(ids.list).querySelectorAll('.chk').forEach(c=>c.onclick=()=>{ const a=get(); a[+c.dataset.i].done=!a[+c.dataset.i].done; set(a); render(); });
+      $(ids.list).querySelectorAll('.del').forEach(x=>x.onclick=()=>{ const a=get(); a.splice(+x.dataset.del,1); set(a); render(); });
+    }
+    function addItem(){ const el=$(ids.input), v=el.value.trim(); if(!v) return; const a=get(); a.unshift({title:v, done:false}); set(a); el.value=''; render(); }
+    $(ids.add).onclick = addItem;
+    $(ids.input).addEventListener('keydown', e=>{ if(e.key==='Enter') addItem(); });
+    render();
+  }
+
+  /* ---- Dev panel ---- */
+  function tile(label,val){ return `<div class="card kpi"><div class="lab">${label}</div>`+
+    `<div class="num">${val==null?'—':val}</div></div>`; }
+  const s = dev.stats||{};
+  const prBadge = pr => pr.draft ? '<span class="prbadge pb-draft">draft</span>'
+      : pr.review==='CHANGES_REQUESTED' ? '<span class="prbadge pb-cr">changes</span>'
+      : '<span class="prbadge pb-ready">ready</span>';
+  const issBy = st => dev.issues.filter(i=>i.statusType===st);
+  const issCard = i => `<a class="iss" href="${i.url}" target="_blank" rel="noopener">`+
+      `<span class="id">${i.id}</span><div class="t">${esc(i.title)}</div><div class="m">`+
+      `<span class="pri pri-${esc(i.priority)}">${esc(i.priority)}</span>`+
+      `${(i.labels||[]).slice(0,2).map(l=>`<span class="lbl">${esc(l)}</span>`).join('')}`+
+      `<span class="who">${esc(i.assignee||'')}</span></div></a>`;
+  const prRows = dev.prs.map(pr=>`<a class="pr" href="${pr.url}" target="_blank" rel="noopener">`+
+      `<div class="num">#${pr.number}</div><div><div class="t">${esc(pr.title)}</div>`+
+      `<div class="m">${prBadge(pr)} <span>@${esc(pr.author)}</span></div></div></a>`).join('')
+      || '<div style="padding:14px;color:#9aa9b6">No open PRs (or gh not authed when generated).</div>';
+  const started = issBy('started'), todo = issBy('unstarted');
+  $('tab-dev').innerHTML = `
+    <section class="sec"><div class="sec-head"><h2>Dev</h2>
+      <span class="hint">GitHub Gemifi/gem-mono + Linear ${esc(dev.linear_team)}</span>
+      <span class="src">PRs live via gh · Linear ${dev.linear_pulled==='live'?'live':('snapshot '+esc(dev.linear_pulled))}</span></div>
+      <div class="kpis">
+        ${tile('Open PRs', s.open_prs)}${tile('Drafts', s.drafts)}${tile('Ready to review', s.ready)}
+        ${tile('Changes req.', s.changes_requested)}${tile('In progress', s.in_progress)}${tile('Urgent todos', s.urgent)}
+      </div></section>
+    <section class="sec dev-grid">
+      <div><div class="sec-head"><h2>Open Pull Requests</h2><span class="hint">${dev.prs.length}</span></div>
+        <div class="card" style="padding:6px">${prRows}</div></div>
+      <div><div class="sec-head"><h2>Linear — In Progress &amp; Todo</h2><span class="hint">${dev.issues.length}</span></div>
+        ${started.length?`<div class="colhead">In Progress</div>${started.map(issCard).join('')}`:''}
+        <div class="colhead" style="margin-top:14px">Todo</div>${todo.map(issCard).join('')}
+      </div></section>
+    <section class="sec"><div class="sec-head"><h2>Recently Merged</h2>
+      <span class="hint">${(dev.merged||[]).length} · real dev code (deps/chore excluded)</span></div>
+      <div class="card" style="padding:6px">${(dev.merged||[]).length ? dev.merged.map(pr=>`
+        <a class="pr" href="${pr.url}" target="_blank" rel="noopener"><div class="num">#${pr.number}</div>
+        <div><div class="t">${esc(pr.title)}</div><div class="m"><span>@${esc(pr.author)}</span> <span>· merged ${esc(pr.merged)}</span></div></div></a>`).join('')
+        : '<div style="padding:14px;color:#9aa9b6">No recent merged PRs.</div>'}</div></section>`;
+
+  /* (Inbox tab removed) */
+
+  /* ---- Marketing (channel KPIs + to-dos) ---- */
+  const num = n => (typeof n==='number' ? n.toLocaleString() : n);
+  const mkKpis = (D.kpis||[]).filter(k=>/LinkedIn|Newsletter|Website/.test(k.label));
+  const MKT_KEY = 'gemifi_mkt_todos_v1';
+  if (localStorage.getItem(MKT_KEY) === null)  // seed on first load
+    localStorage.setItem(MKT_KEY, JSON.stringify([{title:'Post about the LinkedIn job posting', done:false}]));
+  const mktGet = () => { try { return JSON.parse(localStorage.getItem(MKT_KEY)) || []; } catch(e){ return []; } };
+  const mktSet = v => localStorage.setItem(MKT_KEY, JSON.stringify(v));
+
+  $('tab-marketing').innerHTML = `
+    <section class="sec"><div class="sec-head"><h2>Marketing</h2>
+      <span class="hint">channel performance vs goal</span>
+      <span class="src">website traffic live via Plausible</span></div>
+      <div class="kpis">${mkKpis.map(k=>`<div class="card kpi">
+        <div class="lab">${esc(k.label)} ${k.live?'<span class="livechip">live</span>':''}</div>
+        <div class="num">${k.approx?'~':''}${num(k.current)} <small style="font-size:13px;color:var(--muted)">/ ${num(k.target)}</small></div>
+        <div class="meta">${esc(k.channel)} · ${esc(k.window)}</div></div>`).join('')}</div></section>
+    <section class="sec"><div class="sec-head"><h2>Marketing To-Dos</h2><span class="hint" id="mktCount">—</span></div>
+      <div class="card">
+        <div class="addbar"><input id="mktInput" placeholder="Add a marketing to-do…  (Enter)" autocomplete="off" /><button id="mktAdd">Add</button></div>
+        <div class="queue" id="mktList"></div>
+      </div></section>
+    <section class="sec"><div class="sec-head"><h2>Traffic → signup → activation</h2></div>
+      <div class="placeholder" style="padding:40px 24px">
+        <p>Website traffic is live. Signup → activation still needs the prod app DB or PostHog product events.</p>
+        <div class="ask">Tell Claude to wire signups/activation →</div></div></section>`;
+
+  function renderMkt(){
+    const todos = mktGet();
+    $('mktCount').textContent = todos.filter(t=>!t.done).length + ' open';
+    $('mktList').innerHTML = todos.length ? todos.map((t,i)=>`<div class="act ${t.done?'done':''}">
+      <div class="chk ${t.done?'on':''}" data-i="${i}"></div>
+      <div class="body"><div class="t">${esc(t.title)}</div>
+        <div class="meta"><span class="tag" style="background:#e7f3ec;color:var(--green);font-weight:700">Marketing</span>
+        <span class="del" data-del="${i}" title="delete">✕</span></div></div>
+    </div>`).join('') : '<div style="padding:14px;color:#9aa9b6">No marketing to-dos yet — add one above.</div>';
+    $('mktList').querySelectorAll('.chk').forEach(c=>c.onclick=()=>{ const t=mktGet(); t[+c.dataset.i].done=!t[+c.dataset.i].done; mktSet(t); renderMkt(); });
+    $('mktList').querySelectorAll('.del').forEach(x=>x.onclick=()=>{ const t=mktGet(); t.splice(+x.dataset.del,1); mktSet(t); renderMkt(); });
+  }
+  function addMkt(){ const el=$('mktInput'), v=el.value.trim(); if(!v) return; const t=mktGet(); t.unshift({title:v, done:false}); mktSet(t); el.value=''; renderMkt(); }
+  $('mktAdd').onclick = addMkt;
+  $('mktInput').addEventListener('keydown', e=>{ if(e.key==='Enter') addMkt(); });
+  renderMkt();
+
+  /* ---- Principles (Core Values + per-person sections) ---- */
+  const princard = (p,i)=>`<div class="card" style="padding:16px 17px">
+      <div style="display:flex;gap:11px;align-items:baseline">
+        <div style="font-size:20px;font-weight:800;color:var(--green);flex:none;line-height:1">${i+1}</div>
+        <div><h3 style="font-size:14px;margin:0 0 5px">${esc(p.title)}</h3>
+          <div style="font-size:12.5px;color:var(--muted);line-height:1.5">${esc(p.detail)}</div></div>
+      </div></div>`;
+  $('tab-principles').innerHTML = `
+    <section class="sec"><div class="sec-head"><h2>Core Values</h2>
+      <span class="hint">how we operate</span><span class="src">edit in inputs.json</span></div>
+      <div class="streams">${(D.principles||[]).map(princard).join('')}</div></section>
+    ${(D.principles_people||[]).map(person=>`
+      <section class="sec"><div class="sec-head"><h2>${esc(person.name)}</h2>
+        <span class="hint">personal commitments</span></div>
+        <div class="streams">${(person.items||[]).map(princard).join('')}</div></section>`).join('')}`;
+
+  /* ---- Support (Intercom tickets + to-dos) ---- */
+  const support = D.support || {};
+  const tickets = support.tickets || [];
+  $('tab-support').innerHTML = `
+    <section class="sec"><div class="sec-head"><h2>Support</h2>
+      <span class="hint">open Intercom tickets</span>
+      <span class="src">🚧 awaiting Intercom wiring</span></div>
+      <div class="card" style="padding:6px">${tickets.length ? tickets.map(t=>`
+        <a class="pr" ${t.url?`href="${esc(t.url)}" target="_blank" rel="noopener"`:''}><div style="flex:1">
+          <div class="t">${esc(t.subject||t.title||'Ticket')}</div>
+          <div class="m"><span class="prbadge pb-cr">${esc(t.state||'open')}</span> <span>${esc(t.who||'')}</span></div></div></a>`).join('')
+        : '<div style="padding:14px;color:#9aa9b6">No open tickets — fills in from Intercom once tickets exist.</div>'}</div></section>
+    <section class="sec"><div class="sec-head"><h2>Support To-Dos</h2><span class="hint" id="supCount">—</span></div>
+      <div class="card">
+        <div class="addbar"><input id="supInput" placeholder="Add a support to-do…  (Enter)" autocomplete="off" /><button id="supAdd">Add</button></div>
+        <div class="queue" id="supList"></div>
+      </div></section>`;
+  mountTodos('gemifi_support_todos_v1', {list:'supList', count:'supCount', input:'supInput', add:'supAdd'}, 'Support', null);
+
+  /* ---- Analytics (PostHog session errors) ---- */
+  const analytics = D.analytics || {};
+  const phErrs = analytics.errors || [];
+  $('tab-analytics').innerHTML = `
+    <section class="sec"><div class="sec-head"><h2>Analytics</h2>
+      <span class="hint">PostHog · session errors (last 7 days)</span>
+      ${analytics.live ? '<span class="livechip">live</span>' : '<span class="src">🚧 needs PostHog key</span>'}</div>
+      <div class="sec-head" style="margin-top:4px"><h2>Recent Session Errors</h2>
+        <span class="hint">${analytics.total!=null?analytics.total+' events · ':''}${phErrs.length} issues</span></div>
+      ${phErrs.length ? phErrs.map(e=>`
+        <div class="errcard">
+          <div class="errhead"><span class="errtype">${esc(e.title||'Error')}</span>
+            ${e.count?`<span class="errcount">${esc(e.count)}× in 7d</span>`:''}</div>
+          <div class="errmsg">${esc(e.message||'')}</div>
+          <div class="errmeta">
+            ${e.tenant?`<span class="errtenant">🏢 ${esc(e.tenant)}</span>`:''}
+            <span class="errdate">last seen ${esc(e.last||'')}</span>
+          </div>
+        </div>`).join('')
+        : (analytics.live
+            ? '<div class="card" style="padding:20px;color:#9aa9b6">No session errors in the last 7 days. 🎉</div>'
+            : `<div class="placeholder" style="padding:40px 24px"><div class="ic">📊</div>
+                <p>Session errors from PostHog show here.</p>
+                <div class="ask">Add a PostHog personal API key →</div></div>`)}</section>`;
+
+  /* ---- Hiring (LinkedIn job postings) ---- */
+  const hiring = D.hiring || {roles:[], linkedin_jobs_url:''};
+  const roles = hiring.roles || [];
+  $('tab-hiring').innerHTML = `
+    <section class="sec"><div class="sec-head"><h2>Hiring</h2>
+      <span class="hint">open roles · from LinkedIn job postings</span>
+      ${hiring.linkedin_jobs_url ? `<a class="src" href="${esc(hiring.linkedin_jobs_url)}" target="_blank" rel="noopener" style="color:var(--green);font-weight:700">View all on LinkedIn →</a>` : '<span class="src">no LinkedIn jobs URL set yet</span>'}</div>
+      ${roles.length ? `<div class="card" style="padding:6px">${roles.map(r=>`
+        <a class="pr" ${r.url?`href="${esc(r.url)}" target="_blank" rel="noopener"`:''}>
+          <div style="flex:1"><div class="t">${esc(r.title)}</div>
+          <div class="m"><span class="prbadge pb-ready">${esc(r.status||'Open')}</span>
+          <span>${esc(r.location||'')}${r.type?' · '+esc(r.type):''}</span></div></div></a>`).join('')}</div>`
+      : `<div class="placeholder"><div class="ic">🚧</div>
+          <h2>Hiring <span style="font-size:12px;color:var(--warn);font-weight:700">· UNDER CONSTRUCTION</span></h2>
+          <p>Link your LinkedIn job postings here — open roles with a click-through to each posting.</p>
+          <div class="src">No LinkedIn jobs API, so this is a maintained list.</div>
+          <div class="ask">Give Claude your LinkedIn jobs URL + roles →</div></div>`}
+    </section>`;
+
+  /* ---- Calendar (Google Calendar ±7 days) ---- */
+  const cal = D.calendar || {events:[]};
+  const isOutOfOffice = e => ['out of office','ooo'].includes(String(e.title||'').trim().toLowerCase());
+  const calEvents = (cal.events || []).filter(e=>!isOutOfOffice(e));
+  const calToday = D.meta.asOf;
+  const fmtDay = ds => { const d=new Date(ds+'T00:00:00'); return d.toLocaleDateString('en-US',{weekday:'short', month:'short', day:'numeric'}); };
+  const calRows = evs => evs.map(e=>`<div class="act"><div class="body"><div class="t">${esc(e.title)}</div>
+      <div class="meta">${e.time?`<span class="due">${esc(e.time)}</span>`:'<span class="tag">all-day</span>'}</div></div></div>`).join('');
+  function calGroup(evs){
+    const g={}; evs.forEach(e=>{ (g[e.date]=g[e.date]||[]).push(e); });
+    return Object.keys(g).sort().map(date=>`
+      <div class="colhead" style="margin:10px 2px 6px;text-transform:none;letter-spacing:0">${fmtDay(date)}</div>
+      ${calRows(g[date])}`).join('');
+  }
+  const calEmpty = t => `<div style="padding:12px;color:#9aa9b6">${t}</div>`;
+  const calPast = calEvents.filter(e=>e.date < calToday);
+  const calNow = calEvents.filter(e=>e.date === calToday);
+  const calUpcoming = calEvents.filter(e=>e.date > calToday);
+  $('tab-calendar').innerHTML = `
+    <section class="sec cal-grid">
+      <div><div class="sec-head"><h2>Last 7 days</h2><span class="hint">${calPast.length}</span></div>
+        <div class="card" style="padding:6px 12px">${calPast.length?calGroup(calPast):calEmpty('Nothing.')}</div></div>
+      <div class="cal-today"><div class="sec-head"><h2>Today</h2><span class="hint">${calNow.length}</span>
+        <span class="src">${esc(fmtDay(calToday))}</span></div>
+        <div class="card" style="padding:8px 12px">${calNow.length?calRows(calNow):calEmpty('Nothing today. 🎉')}</div></div>
+      <div><div class="sec-head"><h2>Next 7 days</h2><span class="hint">${calUpcoming.length}</span></div>
+        <div class="card" style="padding:6px 12px">${calUpcoming.length?calGroup(calUpcoming):calEmpty('Nothing scheduled.')}</div></div>
+    </section>`;
+
+  /* ---- Pulse (editable issue table, localStorage-backed) ---- */
+  const PULSE_KEY='gemifi_pulse_v1';
+  const PULSE_CLEARED_KEY='gemifi_pulse_cleared_v1';
+  if(localStorage.getItem(PULSE_KEY)===null) localStorage.setItem(PULSE_KEY, JSON.stringify(D.pulse||[]));
+  const pulseGet=()=>{ try{ return JSON.parse(localStorage.getItem(PULSE_KEY))||[]; }catch(e){ return []; } };
+  const pulseSet=v=>localStorage.setItem(PULSE_KEY, JSON.stringify(v));
+  const pulseClearedGet=()=>{ try{ return JSON.parse(localStorage.getItem(PULSE_CLEARED_KEY))||[]; }catch(e){ return []; } };
+  const pulseClearedSet=v=>localStorage.setItem(PULSE_CLEARED_KEY, JSON.stringify(v));
+  const PCOLS=[['priority','Priority'],['who','For Who'],['issue','Issue (prioritize #1s, work down)'],['added','Who Added'],['date','Date'],['links','Links']];
+  const CLEARED_COLS=[...PCOLS,['cleared','Cleared']];
+  const pulseRow = (r,i,cols,editable=true) => `<tr data-i="${i}">${cols.map(c=>`<td ${editable?'contenteditable="true" ':''}data-col="${c[0]}">${esc(r[c[0]]||'')}</td>`).join('')}${editable?`<td class="pulse-del" data-del="${i}" title="clear issue">✕</td>`:''}</tr>`;
+  function pulseSaveDOM(){
+    const rows=[];
+    document.querySelectorAll('#pulseActiveBody tr').forEach(tr=>{
+      const row={}; tr.querySelectorAll('td[data-col]').forEach(td=> row[td.dataset.col]=td.textContent.trim()); rows.push(row);
+    });
+    pulseSet(rows);
+  }
+  function renderPulse(){
+    const rows=pulseGet();
+    const cleared=pulseClearedGet();
+    $('tab-pulse').innerHTML=`
+      <section class="sec"><div class="sec-head"><h2>Pulse</h2>
+        <span class="hint">${rows.length} items · click any cell to edit</span>
+        <button class="pulse-add" id="pulseAdd" style="margin-left:auto">+ Add issue</button></div>
+        <div class="card pulse-wrap" style="padding:0">
+          <table class="pulse-table"><thead><tr>${PCOLS.map(c=>`<th class="pulse-col-${c[0]}">${esc(c[1])}</th>`).join('')}<th></th></tr></thead>
+          <tbody id="pulseActiveBody">${rows.map((r,i)=>pulseRow(r,i,PCOLS,true)).join('')}</tbody></table>
+        </div>
+        <div class="pulse-cleared"><div class="sec-head"><h2>Cleared Issues</h2><span class="hint">${cleared.length}</span></div>
+          <div class="card pulse-wrap" style="padding:0">
+            ${cleared.length ? `<table class="pulse-table"><thead><tr>${CLEARED_COLS.map(c=>`<th class="pulse-col-${c[0]}">${esc(c[1])}</th>`).join('')}</tr></thead>
+            <tbody>${cleared.map((r,i)=>pulseRow(r,i,CLEARED_COLS,false)).join('')}</tbody></table>` : '<div class="pulse-empty">No cleared issues yet.</div>'}
+          </div>
+        </div></section>`;
+    document.querySelectorAll('#tab-pulse td[contenteditable]').forEach(td=> td.addEventListener('blur', pulseSaveDOM));
+    document.querySelectorAll('#tab-pulse .pulse-del').forEach(x=> x.onclick=()=>{
+      pulseSaveDOM();
+      const r=pulseGet();
+      const [clearedRow]=r.splice(+x.dataset.del,1);
+      if(clearedRow){
+        const archive=pulseClearedGet();
+        archive.unshift({...clearedRow, cleared:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})});
+        pulseClearedSet(archive);
+      }
+      pulseSet(r);
+      renderPulse();
+    });
+    $('pulseAdd').onclick=()=>{ const r=pulseGet(); r.push({priority:'',who:'',issue:'',added:'',date:'',links:''}); pulseSet(r); renderPulse(); };
+  }
+  renderPulse();
+
+  /* ---- Placeholders ---- */
+  Object.keys(PLACE).forEach(id=>{
+    const el=$('tab-'+id); if(!el) return; const p=PLACE[id];
+    el.innerHTML = `<div class="placeholder"><div class="ic">🚧</div>
+      <h2>${TABS.find(t=>t.id===id).label} <span style="font-size:12px;color:var(--warn);font-weight:700;letter-spacing:.04em">· UNDER CONSTRUCTION</span></h2><p>${p.blurb}</p>
+      <div class="src">Will pull from: ${p.src}</div>
+      <div class="ask">Tell Claude what should feed this tab →</div></div>`;
+  });
+})();
+</script>
+
+<script src="crm.js"></script>
+
+<!-- Embedded Claude terminal -->
+<button class="term-fab" id="termFab" title="Under construction — API credits coming soon"><span class="dot"></span>Ask Claude <span class="fab-wip">🚧</span></button>
+<div class="term" id="term">
+  <div class="term-head">
+    <span class="t"><span class="dot"></span>Command Center</span>
+    <span class="mode" id="termMode">…</span>
+    <button class="x" id="termClose" title="close">✕</button>
+  </div>
+  <div class="term-log" id="termLog"></div>
+  <div class="term-chips">
+    <span class="chip" data-q="list">list pipeline</span>
+    <span class="chip" data-q="who needs a follow-up?">follow-ups</span>
+    <span class="chip" data-q="refresh">refresh</span>
+  </div>
+  <div class="term-in">
+    <input id="termInput" placeholder="Ask Claude or type a command…" autocomplete="off" />
+    <button id="termSend" title="send">↑</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const D = window.GEMIFI;
+  const $ = (id)=>document.getElementById(id);
+
+  /* tiny inline icon set */
+  const ICONS = {
+    send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
+    building:'<path d="M3 21h18M5 21V5l8-3v19M19 21V9l-6-2"/><path d="M9 9h.01M9 13h.01M9 17h.01"/>',
+    edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+    mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    ticket:'<path d="M3 9a3 3 0 0 1 0 6v3h18v-3a3 3 0 0 1 0-6V6H3z"/><path d="M13 6v12" stroke-dasharray="2 2"/>',
+    play:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',
+  };
+  const icon = (name)=>`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||''}</svg>`;
+
+  const fmt = (n)=> n>=1000 ? n.toLocaleString() : String(n);
+
+  /* meta */
+  $('asOf').textContent = D.meta.asOf;
+  $('owner').textContent = D.meta.owner;
+
+  /* Business headline */
+  const srcEl = $('bizSrc');
+  if(srcEl){
+    const on = (D.meta.liveSources)||{};
+    const liveList = Object.keys(on).filter(k=>on[k]);
+    srcEl.textContent = liveList.length
+      ? 'live: '+liveList.join(' · ')
+      : 'not yet wired — set keys in dashboard/.env, then run build_data.py';
+  }
+  const fmtVal = (v,kind)=>{
+    if(kind==='usd') return '$'+Math.round(v).toLocaleString();
+    if(kind==='pct') return Math.round(v*100)+'%';
+    return fmt(v);
+  };
+  const mockChip = (on)=> on?'<span class="mockchip">mock</span>':'';
+  const statusChip = (b)=> b.live ? '<span class="livechip">live</span>' : mockChip(b.placeholder);
+  const sparkline = (vals,color)=>{
+    vals = (vals||[]).filter(v=>typeof v==='number');
+    if(vals.length<2) return '';
+    const w=100,h=22,pad=2, min=Math.min(...vals), max=Math.max(...vals), rng=(max-min)||1;
+    const pt=(v,i)=>[pad+i*(w-2*pad)/(vals.length-1), h-pad-((v-min)/rng)*(h-2*pad)];
+    const pts=vals.map(pt);
+    const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+    const last=pts[pts.length-1];
+    const up = vals[vals.length-1] >= vals[0];
+    const c = color || (up?'#0a8a4f':'#c0392b');
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2" fill="${c}" vector-effect="non-scaling-stroke"/></svg>`;
+  };
+  $('biz').innerHTML = D.business.map(b=>{
+    let dCls='d-flat', arrow='→', dTxt='';
+    if(b.prev!=null){
+      const diff=b.value-b.prev;
+      if(b.fmt==='pct'){ dTxt=(diff>=0?'+':'')+Math.round(diff*100)+'pts'; }
+      else if(b.fmt==='usd'){ dTxt=(diff>=0?'+$':'-$')+Math.abs(diff).toLocaleString(); }
+      else { dTxt=(diff>=0?'+':'')+diff; }
+      if(diff>0){dCls='d-up';arrow='▲';} else if(diff<0){dCls='d-dn';arrow='▼';}
+    }
+    return `<div class="card btile">
+      <div class="lab">${b.label} ${statusChip(b)}</div>
+      <div class="big">${fmtVal(b.value,b.fmt)}</div>
+      <div class="row">
+        <div class="sub">${b.sub||''}</div>
+        ${b.prev!=null?`<span class="delta ${dCls}">${arrow} ${dTxt}</span>`:''}
+      </div>
+      ${sparkline(b.spark)}
+    </div>`;
+  }).join('');
+
+  /* Weekly scorecard */
+  const wk = D.weekly;
+  $('weekOf').textContent = 'week of '+new Date(wk.weekOf).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  $('weekly').innerHTML = wk.rows.map(r=>{
+    const pct = r.goal? Math.max(0,Math.min(1,r.value/r.goal)) : 0;
+    const zero = r.value===0;
+    return `<div class="wkrow">
+      <div class="wl">${r.label} ${mockChip(r.placeholder)}</div>
+      <div class="wt ${zero?'zero':''}"><i data-w="${Math.round(pct*100)}"></i></div>
+      <div class="wv"><b>${fmt(r.value)}</b> <span>/ ${fmt(r.goal)}</span></div>
+    </div>`;
+  }).join('');
+
+  /* KPIs */
+  $('kpis').innerHTML = D.kpis.map(k=>{
+    const goingUp = k.target >= k.current;
+    let pct = goingUp ? (k.current/k.target) : (k.target/k.current); // for "lower is target" handled below
+    // conference-leads style (already exceeding a per-event minimum)
+    let over=false;
+    if(k.label.startsWith("Conf")){ pct = Math.min(k.current/(k.target*4),1); over=true; }
+    pct = Math.max(0, Math.min(1, pct||0));
+    const cur = (k.approx?'~':'')+fmt(k.current);
+    return `<div class="card kpi">
+      <div class="lab">${k.label}</div>
+      <div class="num">${cur} <small>/ ${fmt(k.target)}${k.note&&k.label.startsWith("Conf")?' min':''}</small></div>
+      <div class="meta">${k.channel} · ${k.window}${k.note&&!k.label.startsWith("Conf")?' · '+k.note:''}</div>
+      <div class="bar ${over?'over':''}"><i data-w="${Math.round(pct*100)}"></i></div>
+    </div>`;
+  }).join('');
+
+  /* Funnel */
+  const max = Math.max(...D.funnel.map(f=>f.value));
+  $('funnel').innerHTML = D.funnel.map(f=>{
+    const w = max? Math.max(f.value/max*100, f.value>0?6:100) : 0;
+    const zero = f.value===0;
+    return `<div class="frow ${zero?'zero':''}">
+      <div class="name">${f.stage}</div>
+      <div class="track"><i data-w="${zero?100:w}"></i><div class="val">${fmt(f.value)}</div></div>
+    </div>`;
+  }).join('');
+  const enriched = D.funnel.find(f=>f.stage==='Enriched (Apollo)')?.value || 0;
+  const sequenced = D.funnel.find(f=>f.stage==='Sequenced / sent')?.value || 0;
+  $('bottleneck').innerHTML = `⚠ <span>Pipeline watch: <b>${fmt(enriched)} enriched, ${fmt(sequenced)} sequenced.</b> Review this gap before scaling outbound.</span>`;
+
+  /* ---- Action queue: live actions + your own to-dos, with persistent check-off ---- */
+  const dueClass = (due)=>{
+    if(due==='now') return {txt:'NOW', cls:'soon'};
+    const today=new Date(D.meta.asOf), d=new Date(due);
+    if(isNaN(d)) return {txt:String(due), cls:''};
+    const days=Math.round((d-today)/86400000);
+    return {txt:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}), cls: days<=9?'soon':''};
+  };
+  const dueRank=(due)=>{ if(due==='now') return -1; const d=new Date(due); return isNaN(d)?9e15:d.getTime(); };
+  const pmap={now:'p-now',high:'p-high',med:'p-med',low:'p-low'};
+  const esc=(s)=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const DONE_KEY='gemifi_done_v1', TODO_KEY='gemifi_todos_v1';
+  const jget=(k,def)=>{ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?def:v; }catch(e){ return def; } };
+  const jset=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+  const todayIso = D.meta.asOf || new Date().toISOString().slice(0,10);
+  const RETAIN_DONE_MS = 30*86400000;
+  function doneMap(){
+    const raw=jget(DONE_KEY,{});
+    const map=Array.isArray(raw) ? Object.fromEntries(raw.map(id=>[id,todayIso])) : (raw||{});
+    const now=new Date(todayIso+'T00:00:00').getTime();
+    let changed=Array.isArray(raw);
+    Object.keys(map).forEach(id=>{
+      const ts=new Date(String(map[id])+'T00:00:00').getTime();
+      if(isNaN(ts) || now-ts > RETAIN_DONE_MS){ delete map[id]; changed=true; }
+    });
+    if(changed) jset(DONE_KEY,map);
+    return map;
+  }
+  const doneDate = iso => {
+    const d=new Date(String(iso)+'T00:00:00');
+    return isNaN(d) ? '' : d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  };
+
+  let queueList=[];
+  const actionRow=(a,idx,isDone,completedAt)=>{
+    const du=dueClass(a.due);
+    return `<div class="act ${isDone?'done':''}">
+      <div class="chk ${isDone?'on':''}" data-idx="${idx}" title="${isDone?'mark open':'mark done'}"></div>
+      <div class="body">
+        <div class="t">${esc(a.title)}</div>
+        ${a.note?`<div class="n">${esc(a.note)}</div>`:''}
+        <div class="meta">
+          <span class="pill ${pmap[a.priority]||'p-low'}">${esc(a.priority||'todo')}</span>
+          <span class="tag">${esc(a.area||'Personal')}</span>
+          ${isDone&&completedAt?`<span class="tag">done ${doneDate(completedAt)}</span>`:`<span class="due ${du.cls}">${du.txt}</span>`}
+          ${a.user&&!isDone?`<span class="del" data-del="${idx}" title="delete">✕</span>`:''}
+        </div>
+      </div>
+    </div>`;
+  };
+  function renderQueue(){
+    const done=doneMap();
+    const todos=jget(TODO_KEY,[]).map((t,i)=>({...t, user:true, id:t.id||('u'+i)}));
+    queueList=[...todos, ...D.actions.map(a=>({...a, id:a.title}))];
+    queueList.sort((a,b)=>dueRank(a.due)-dueRank(b.due));
+    const activeItems=queueList.map((a,idx)=>({a,idx})).filter(x=>!done[x.a.id]);
+    const doneItems=queueList.map((a,idx)=>({a,idx,completedAt:done[a.id]})).filter(x=>x.completedAt);
+    const open=activeItems.length;
+    $('actCount').textContent = open+' open · '+queueList.length+' total';
+    $('queue').innerHTML = `
+      ${activeItems.length ? activeItems.map(x=>actionRow(x.a,x.idx,false)).join('') : '<div class="queue-empty">Nothing open.</div>'}
+      <details class="done-drawer">
+        <summary>Done <span class="done-meta">${doneItems.length} · clears after 30 days</span></summary>
+        ${doneItems.length ? doneItems.map(x=>actionRow(x.a,x.idx,true,x.completedAt)).join('') : '<div class="queue-empty">No completed items yet.</div>'}
+      </details>`;
+    $('queue').querySelectorAll('.chk').forEach(c=>c.addEventListener('click',()=>{
+      const id=queueList[+c.dataset.idx].id, done=doneMap();
+      done[id] ? delete done[id] : done[id]=todayIso;
+      jset(DONE_KEY,done);
+      renderQueue();
+    }));
+    $('queue').querySelectorAll('.del').forEach(x=>x.addEventListener('click',()=>{
+      const id=queueList[+x.dataset.del].id;
+      jset(TODO_KEY, jget(TODO_KEY,[]).filter((t,i)=>(t.id||('u'+i))!==id)); renderQueue();
+    }));
+  }
+  function addTodo(){
+    const el=$('todoInput'), v=el.value.trim(); if(!v) return;
+    const todos=jget(TODO_KEY,[]); todos.unshift({title:v, due:'now', priority:'med', area:'Personal'});
+    jset(TODO_KEY,todos); el.value=''; renderQueue();
+  }
+  $('todoAdd').addEventListener('click',addTodo);
+  $('todoInput').addEventListener('keydown',e=>{ if(e.key==='Enter') addTodo(); });
+  renderQueue();
+
+  /* Workstreams */
+  const sbCls={good:'sb-good',warn:'sb-warn',bad:'sb-bad'};
+  $('streams').innerHTML = D.workstreams.map(w=>`
+    <div class="card stream">
+      <div class="top">
+        <div class="ic" style="background:${w.accent}">${icon(w.icon)}</div>
+        <h3>${w.name}</h3>
+        <span class="sbadge ${sbCls[w.statusKind]}" style="margin-left:auto">${w.status}</span>
+      </div>
+      <div class="blurb">${w.blurb}</div>
+      <div class="stat">${w.stats.map(s=>`<div class="s"><span class="k">${s.k}</span><span class="v">${s.v}</span></div>`).join('')}</div>
+      <div class="blocker">⛔ <span>${w.blocker}</span></div>
+    </div>`).join('');
+
+  /* Firm board */
+  const stages=[
+    {key:'None', label:'Not started'},
+    {key:'Champion', label:'Champion / in motion'},
+    {key:'Security Review', label:'Security review'},
+  ];
+  // re-bucket: put both Champion & Security Review as "active"; keep 3 cols by stage
+  const colDefs=[
+    {label:'Not started', test:f=>f.stage==='None'},
+    {label:'In motion', test:f=>f.stage==='Champion'},
+    {label:'Security review', test:f=>f.stage==='Security Review'},
+  ];
+  const tierCls={1:'t1',2:'t2',3:'t3'};
+  $('board').innerHTML = colDefs.map(col=>{
+    const items = D.firms.filter(col.test);
+    return `<div class="col">
+      <h4>${col.label} <b>${items.length}</b></h4>
+      ${items.map(f=>`<div class="firm">
+        <div class="fn">${f.firm}</div>
+        <div class="fmeta"><span class="tier ${tierCls[f.tier]}">Tier ${f.tier}</span><span class="model">${f.model}</span></div>
+        <div class="fnext">${f.next}</div>
+        <div class="ftar">▸ ${f.target}</div>
+      </div>`).join('')}
+    </div>`;
+  }).join('');
+
+  /* Conferences */
+  const csCls={done:'cs-done',signed:'cs-signed',proposed:'cs-proposed'};
+  const csTxt={done:'✓ done',signed:'signed',proposed:'proposal pending'};
+  const confVal = v => (v === undefined || v === null || v === '') ? 'TBD' : v;
+  const confRows = c => [
+    [c.kind, c.cost],
+    ['Booth', c.booth],
+    ['Hotel', c.hotel],
+    ['Flights', c.flights],
+    ['Registration', c.registration],
+    ['Travel days', c.travel_days],
+    ['Attendees', c.attendees],
+    ['Speaking', c.speaking],
+    ['ITIN inputs', c.itin_inputs],
+    ['Leads captured', c.leads || '—'],
+  ].map(([label,value])=>`<div class="crow"><span>${label}</span><b>${confVal(value)}</b></div>`).join('');
+  $('conferences').innerHTML = D.conferences.map(c=>`
+    <div class="card conf">
+      <div class="ce">${c.event}</div>
+      <div class="cd">${c.date} · ${c.loc}</div>
+      <span class="cstat ${csCls[c.status]}">${csTxt[c.status]}</span>
+      ${confRows(c)}
+    </div>`).join('');
+
+  /* Footer */
+  $('foot').innerHTML = `ℹ️ <span><b>This is a local mockup.</b> ${D.meta.note}
+    Every number lives in <code>dashboard/data.js</code> — edit there and refresh.
+    Next step when you want it live: wire each block to its source file
+    (<code>enrichment/*.csv</code>, <code>attio_*_import_report.json</code>, <code>firm-approval-tracker.csv</code>, <code>kpo-goals.csv</code>)
+    via a tiny local script, or graduate to the Attio + Linear "command center."</span>`;
+
+  /* animate bars after paint */
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    document.querySelectorAll('[data-w]').forEach(el=>{ el.style.width = el.getAttribute('data-w')+'%'; });
+  }));
+})();
+</script>
+
+<script>
+/* ---- Embedded Claude terminal: talks to dashboard/server.py ---- */
+(function(){
+  const $ = id => document.getElementById(id);
+  const fab=$('termFab'), term=$('term'), log=$('termLog');
+  const served = location.protocol === 'http:' || location.protocol === 'https:';
+  let nl=false, history=[];
+
+  function add(cls, text, actions){
+    const d=document.createElement('div'); d.className='msg '+cls;
+    d.textContent=text;
+    if(actions && actions.length){
+      const a=document.createElement('div'); a.className='act';
+      a.textContent='ran: '+actions.map(x=>x.tool).join(', '); d.appendChild(a);
+    }
+    log.appendChild(d); log.scrollTop=log.scrollHeight; return d;
+  }
+  fab.onclick=()=>{ term.classList.add('open'); fab.style.display='none'; $('termInput').focus(); };
+  $('termClose').onclick=()=>{ term.classList.remove('open'); fab.style.display=''; };
+
+  async function init(){
+    if(!served){
+      $('termMode').textContent='offline';
+      add('sys','Start the command server to use the assistant:');
+      add('a mono','python3 dashboard/server.py');
+      add('sys','then open  http://localhost:8765');
+      return;
+    }
+    try{
+      const s = await (await fetch('/api/status')).json();
+      nl = s.nl;
+      $('termMode').textContent = nl ? ('chat · '+s.model) : 'command mode';
+      add('sys', nl
+        ? "Hi Shane — ask me anything, or type a command."
+        : "Command mode. Add ANTHROPIC_API_KEY for full chat.\nTry: list · noshow <name> · followup <name> 2026-07-01");
+    }catch(e){
+      $('termMode').textContent='offline';
+      add('sys','Server not reachable — run: python3 dashboard/server.py');
+    }
+  }
+
+  async function send(text){
+    text=(text||'').trim(); if(!text) return;
+    add('u', text); $('termInput').value='';
+    if(!served){ add('a','Start the server first:  python3 dashboard/server.py'); return; }
+    const typing=add('typing','…');
+    try{
+      let reply, actions;
+      if(nl){
+        history.push({role:'user', content:text});
+        const r=await (await fetch('/api/chat',{method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({messages:history})})).json();
+        reply=r.reply; actions=r.actions; history.push({role:'assistant', content:reply});
+      } else {
+        const r=await (await fetch('/api/exec',{method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({command:text})})).json();
+        reply=r.output;
+      }
+      typing.remove(); add('a mono', reply, actions);
+    }catch(e){ typing.remove(); add('a','⚠️ '+e); }
+  }
+  $('termSend').onclick=()=>send($('termInput').value);
+  $('termInput').addEventListener('keydown', e=>{ if(e.key==='Enter') send($('termInput').value); });
+  document.querySelectorAll('.term-chips .chip').forEach(c=> c.onclick=()=>send(c.dataset.q));
+  init();
+})();
+</script>
+</body>
+</html>

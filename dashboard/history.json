@@ -1,0 +1,26 @@
+{
+  "2026-08-27": {
+    "business": {
+      "Paying users": 0,
+      "MRR": 0,
+      "Free trials (active)": 0,
+      "Trial → paid": 0
+    },
+    "kpis": {
+      "LinkedIn followers": 0,
+      "Newsletter subscribers": 0,
+      "Inbound demos / mo": 0,
+      "Website visitors / day": 0,
+      "Conf. leads / event": 0
+    },
+    "funnel": {
+      "Leads captured": 0,
+      "Enriched (Apollo)": 0,
+      "In CRM (Attio)": 0,
+      "Sequenced / sent": 0,
+      "Replied": 0,
+      "Demos booked": 0,
+      "Opportunities": 0
+    }
+  }
+}
