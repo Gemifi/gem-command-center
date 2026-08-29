@@ -59,6 +59,12 @@ class CrmTestCase(unittest.TestCase):
         self.assertEqual("Manual hook", updated["unique_hook"])
         self.assertEqual("Demo'd", updated["stage"])
 
+    def test_activity_records_authenticated_actor(self):
+        with crm_db.actor_context("operator@gemifi.co"):
+            prospect = self.add_prospect(email="actor-test@example.com")
+        loaded = crm_db.get_prospect(self.conn, prospect["id"])
+        self.assertEqual("operator@gemifi.co", loaded["activities"][0]["actor_email"])
+
     def test_sequence_enrollment_creates_four_local_drafts(self):
         prospect = self.add_prospect()
         enrollment = crm_db.enroll_prospect(self.conn, prospect["id"])

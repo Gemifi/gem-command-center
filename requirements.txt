@@ -1,0 +1,6 @@
+alembic==1.18.5
+CacheControl==0.14.3
+google-auth==2.57.0
+psycopg[binary]==3.3.4
+requests==2.33.0
+SQLAlchemy==2.0.52

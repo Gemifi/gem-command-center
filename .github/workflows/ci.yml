@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [next, main]
 
 permissions:
   contents: read
@@ -11,12 +11,45 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: command_center_test
+          POSTGRES_USER: command_center
+          POSTGRES_PASSWORD: command-center-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U command_center -d command_center_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python3 -m pip install --requirement requirements.txt
       - name: Compile
-        run: python3 -m compileall -q dashboard tests
+        run: python3 -m compileall -q dashboard migrations tests
       - name: Unit tests
-        run: python3 -m unittest discover -s tests -v
+        run: python3 -m unittest discover -s tests -p 'test_crm.py' -v
+      - name: Migrate PostgreSQL
+        env:
+          DATABASE_URL: postgresql://command_center:command-center-test-only@localhost:5432/command_center_test
+        run: python3 -m alembic upgrade head
+      - name: PostgreSQL integration test
+        env:
+          TEST_DATABASE_URL: postgresql://command_center:command-center-test-only@localhost:5432/command_center_test
+        run: python3 -m unittest discover -s tests -p 'test_postgres.py' -v
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pypa/gh-action-pip-audit@v1.1.0
+        with:
+          inputs: requirements.txt

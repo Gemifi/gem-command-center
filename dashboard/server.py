@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Gemifi Command Center server.
 
-Serves the existing dashboard and a shadow-mode CRM backed by SQLite. External
-imports are read-only. Follow-up sequences create local drafts only.
+Serves the existing dashboard and a shadow-mode CRM backed by SQLite or
+PostgreSQL. External imports are read-only. Follow-up sequences create local
+drafts only.
 """
 
 from __future__ import annotations
@@ -24,12 +25,14 @@ sys.path.insert(0, HERE)
 import connectors  # noqa: E402
 import crm_db  # noqa: E402
 import crm_integrations  # noqa: E402
+import security  # noqa: E402
 
 
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8765"))
 MODEL = os.environ.get("GEMIFI_TERMINAL_MODEL", "claude-sonnet-4-6")
 PY = sys.executable
+REQUEST_LIMITER = security.RateLimiter()
 
 
 def _lookup_prospect(conn, who: str):
@@ -224,7 +227,13 @@ def handle_chat(history: list[dict]) -> dict:
                     try:
                         output = runner(block.get("input") or {}) if runner else "Unknown tool"
                     except Exception as exc:
-                        output = f"Error: {exc}"
+                        security.log_event(
+                            "assistant_tool_failed",
+                            severity="ERROR",
+                            error_type=type(exc).__name__,
+                            tool=block.get("name") or "unknown",
+                        )
+                        output = "Error: tool operation failed."
                     actions.append({"tool": block["name"], "input": block.get("input") or {}})
                     results.append(
                         {
@@ -243,42 +252,113 @@ def handle_chat(history: list[dict]) -> dict:
     except urllib.error.HTTPError as exc:
         return {"reply": f"Assistant API error {exc.code}.", "actions": actions}
     except Exception as exc:
-        return {"reply": f"{type(exc).__name__}: {exc}", "actions": actions}
+        security.log_event(
+            "assistant_request_failed",
+            severity="ERROR",
+            error_type=type(exc).__name__,
+        )
+        return {"reply": "The assistant request failed.", "actions": actions}
 
 
 class Handler(SimpleHTTPRequestHandler):
-    server_version = "GemifiCommandCenter/0.1"
+    server_version = "GemifiCommandCenter"
+    sys_version = ""
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "connect-src 'self'; font-src 'self'; object-src 'none'; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=()",
+        )
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        if security.is_managed_runtime():
+            self.send_header(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         super().end_headers()
 
     def log_message(self, *args):
         if os.environ.get("COMMAND_CENTER_HTTP_LOG") == "1":
             super().log_message(*args)
 
-    def _authorized(self) -> bool:
-        allowed_domain = os.environ.get("COMMAND_CENTER_ALLOWED_DOMAIN")
-        auth_header = os.environ.get("COMMAND_CENTER_AUTH_HEADER")
-        if not allowed_domain or not auth_header:
-            return True
-        email = self.headers.get(auth_header, "")
-        email = email.removeprefix("accounts.google.com:").strip().lower()
-        return email.endswith("@" + allowed_domain.lower())
+    def _identity(self) -> security.Identity | None:
+        try:
+            return security.authenticate(self.headers)
+        except security.AuthError as exc:
+            security.log_event(
+                "security_auth_rejected",
+                reason=exc.reason,
+                method=self.command,
+                path=urllib.parse.urlparse(self.path).path,
+            )
+            return None
 
-    def _json(self, payload, code: int = 200):
+    def _json(self, payload, code: int = 200, headers: dict | None = None):
         data = json.dumps(payload, ensure_ascii=True).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        for key, value in (headers or {}).items():
+            self.send_header(key, str(value))
         self.end_headers()
         self.wfile.write(data)
 
+    def _mutation_allowed(self, identity: security.Identity) -> bool:
+        valid, reason = security.validate_mutation_request(self.headers)
+        if not valid:
+            security.log_event(
+                "security_csrf_rejected",
+                reason=reason,
+                actor_email=identity.email,
+                method=self.command,
+                path=urllib.parse.urlparse(self.path).path,
+            )
+            self._json({"error": "request rejected"}, 403)
+            return False
+
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/chat":
+            bucket, limit, window = "chat", 20, 60
+        elif path.startswith("/api/crm/import/"):
+            bucket, limit, window = "import", 10, 300
+        else:
+            bucket, limit, window = "mutation", 120, 60
+        allowed, retry_after = REQUEST_LIMITER.allow(
+            f"{identity.subject}:{bucket}", limit, window
+        )
+        if allowed:
+            return True
+        security.log_event(
+            "security_rate_limit_exceeded",
+            actor_email=identity.email,
+            bucket=bucket,
+            method=self.command,
+            path=path,
+        )
+        self._json(
+            {"error": "rate limit exceeded"},
+            429,
+            headers={"Retry-After": retry_after},
+        )
+        return False
+
     def _body(self) -> dict:
-        length = int(self.headers.get("Content-Length", 0))
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length") from exc
+        if length < 0:
+            raise ValueError("Invalid Content-Length")
         if length > 2_000_000:
             raise ValueError("Request body is too large")
         return json.loads(self.rfile.read(length).decode() or "{}")
@@ -286,14 +366,22 @@ class Handler(SimpleHTTPRequestHandler):
     def _error(self, exc: Exception):
         if isinstance(exc, KeyError):
             return self._json({"error": str(exc).strip("'")}, 404)
-        if isinstance(exc, (ValueError, RuntimeError)):
+        if isinstance(exc, ValueError):
             return self._json({"error": str(exc)}, 400)
-        return self._json({"error": f"{type(exc).__name__}: {exc}"}, 500)
+        security.log_event(
+            "application_request_failed",
+            severity="ERROR",
+            error_type=type(exc).__name__,
+            method=self.command,
+            path=urllib.parse.urlparse(self.path).path,
+        )
+        return self._json({"error": "operation failed"}, 500)
 
     def do_GET(self):
         if self.path == "/healthz":
             return self._json({"status": "ok"})
-        if not self._authorized():
+        identity = self._identity()
+        if identity is None:
             return self._json({"error": "unauthorized"}, 401)
         parsed = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(parsed.query)
@@ -337,74 +425,86 @@ class Handler(SimpleHTTPRequestHandler):
             return self._error(exc)
 
     def do_POST(self):
-        if not self._authorized():
+        identity = self._identity()
+        if identity is None:
             return self._json({"error": "unauthorized"}, 401)
+        if not self._mutation_allowed(identity):
+            return None
+        path = urllib.parse.urlparse(self.path).path
         try:
-            payload = self._body()
-            if self.path == "/api/exec":
-                return self._json({"output": handle_command(str(payload.get("command", "")))})
-            if self.path == "/api/chat":
-                return self._json(handle_chat(payload.get("messages") or []))
-            if self.path == "/api/crm/prospects":
-                with crm_db.connect() as conn:
-                    prospect, created = crm_db.upsert_prospect(
-                        conn, payload, source="manual", preserve_local=False
-                    )
-                    conn.commit()
-                return self._json(prospect, 201 if created else 200)
-            if self.path == "/api/crm/enroll":
-                with crm_db.connect() as conn:
-                    enrollment = crm_db.enroll_prospect(
-                        conn,
-                        payload.get("prospect_id"),
-                        payload.get("sequence_id"),
-                        start_at=payload.get("start_at"),
-                    )
-                    conn.commit()
-                return self._json(enrollment, 201)
-            if self.path == "/api/crm/import/attio":
-                with crm_db.connect() as conn:
-                    return self._json(crm_integrations.import_attio(conn))
-            if self.path == "/api/crm/import/granola":
-                with crm_db.connect() as conn:
+            with crm_db.actor_context(identity.email):
+                payload = self._body()
+                if path == "/api/exec":
                     return self._json(
-                        crm_integrations.import_granola(
-                            conn, created_after=payload.get("created_after")
+                        {"output": handle_command(str(payload.get("command", "")))}
+                    )
+                if path == "/api/chat":
+                    return self._json(handle_chat(payload.get("messages") or []))
+                if path == "/api/crm/prospects":
+                    with crm_db.connect() as conn:
+                        prospect, created = crm_db.upsert_prospect(
+                            conn, payload, source="manual", preserve_local=False
                         )
+                        conn.commit()
+                    return self._json(prospect, 201 if created else 200)
+                if path == "/api/crm/enroll":
+                    with crm_db.connect() as conn:
+                        enrollment = crm_db.enroll_prospect(
+                            conn,
+                            payload.get("prospect_id"),
+                            payload.get("sequence_id"),
+                            start_at=payload.get("start_at"),
+                        )
+                        conn.commit()
+                    return self._json(enrollment, 201)
+                if path == "/api/crm/import/attio":
+                    with crm_db.connect() as conn:
+                        return self._json(crm_integrations.import_attio(conn))
+                if path == "/api/crm/import/granola":
+                    with crm_db.connect() as conn:
+                        return self._json(
+                            crm_integrations.import_granola(
+                                conn, created_after=payload.get("created_after")
+                            )
+                        )
+                if path == "/api/crm/import/calendar-cache":
+                    cache_path = os.environ.get(
+                        "COMMAND_CENTER_CALENDAR_CACHE",
+                        os.path.join(HERE, "calendar_cache.json"),
                     )
-            if self.path == "/api/crm/import/calendar-cache":
-                cache_path = os.environ.get(
-                    "COMMAND_CENTER_CALENDAR_CACHE",
-                    os.path.join(HERE, "calendar_cache.json"),
-                )
-                with crm_db.connect() as conn:
-                    return self._json(
-                        crm_integrations.import_calendar_cache(conn, cache_path)
-                    )
-            return self._json({"error": "not found"}, 404)
+                    with crm_db.connect() as conn:
+                        return self._json(
+                            crm_integrations.import_calendar_cache(conn, cache_path)
+                        )
+                return self._json({"error": "not found"}, 404)
         except json.JSONDecodeError:
             return self._json({"error": "invalid JSON"}, 400)
         except Exception as exc:
             return self._error(exc)
 
     def do_PATCH(self):
-        if not self._authorized():
+        identity = self._identity()
+        if identity is None:
             return self._json({"error": "unauthorized"}, 401)
+        if not self._mutation_allowed(identity):
+            return None
+        path = urllib.parse.urlparse(self.path).path
         try:
-            payload = self._body()
-            if self.path.startswith("/api/crm/prospects/"):
-                prospect_id = self.path.rsplit("/", 1)[-1]
-                with crm_db.connect() as conn:
-                    prospect = crm_db.update_prospect(conn, prospect_id, payload)
-                    conn.commit()
-                return self._json(prospect)
-            if self.path.startswith("/api/crm/drafts/"):
-                draft_id = self.path.rsplit("/", 1)[-1]
-                with crm_db.connect() as conn:
-                    draft = crm_db.update_draft(conn, draft_id, payload)
-                    conn.commit()
-                return self._json(draft)
-            return self._json({"error": "not found"}, 404)
+            with crm_db.actor_context(identity.email):
+                payload = self._body()
+                if path.startswith("/api/crm/prospects/"):
+                    prospect_id = path.rsplit("/", 1)[-1]
+                    with crm_db.connect() as conn:
+                        prospect = crm_db.update_prospect(conn, prospect_id, payload)
+                        conn.commit()
+                    return self._json(prospect)
+                if path.startswith("/api/crm/drafts/"):
+                    draft_id = path.rsplit("/", 1)[-1]
+                    with crm_db.connect() as conn:
+                        draft = crm_db.update_draft(conn, draft_id, payload)
+                        conn.commit()
+                    return self._json(draft)
+                return self._json({"error": "not found"}, 404)
         except json.JSONDecodeError:
             return self._json({"error": "invalid JSON"}, 400)
         except Exception as exc:
@@ -413,14 +513,15 @@ class Handler(SimpleHTTPRequestHandler):
 
 def main():
     connectors.load_env()
+    security.validate_security_config()
     crm_db.init_db()
     handler = functools.partial(Handler, directory=HERE)
     server = ThreadingHTTPServer((HOST, PORT), handler)
     display_host = "127.0.0.1" if HOST == "0.0.0.0" else HOST
     url = f"http://{display_host}:{PORT}/"
     print(f"Gemifi Command Center -> {url}")
-    print(f"  CRM: shadow mode, local drafts only")
-    print(f"  Database: {crm_db.db_path()}")
+    print("  CRM: shadow mode, local drafts only")
+    print(f"  Database: {crm_db.database_label()}")
     print("  Ctrl-C to stop.")
     if "--no-open" not in sys.argv and HOST in {"127.0.0.1", "localhost"}:
         try:

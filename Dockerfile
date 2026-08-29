@@ -6,6 +6,9 @@ ENV HOST=0.0.0.0
 ENV PORT=8080
 
 WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --requirement requirements.txt
+
 COPY . .
 
 RUN useradd --create-home --uid 10001 commandcenter \

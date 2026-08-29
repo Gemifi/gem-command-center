@@ -10,12 +10,12 @@ does not attempt to replace every Attio feature.
 ```text
 Attio (read only) --------\
                            \
-Granola (read only) --------> Local CRM database ---> Command Center UI
-                           /                              |
-Calendar cache ----------/                               |
-                                                          v
-                                               Local follow-up drafts
-                                               (manual review only)
+Granola (read only) --------> CRM database ----------> Command Center UI
+                           /    | SQLite (local)           |
+Calendar cache ----------/     | PostgreSQL (managed)     |
+                                                            v
+                                                 Follow-up drafts
+                                                 (manual review only)
 ```
 
 ## Safety boundaries
@@ -27,6 +27,12 @@ Calendar cache ----------/                               |
 - The sequence engine writes to `followup_drafts`; it does not call Gmail.
 - `email_delivery_enabled` and `attio_write_enabled` are seeded to `0`.
 - The UI labels every draft and import surface as local/read-only.
+- Managed requests require direct Cloud Run IAP and a second signed-JWT check in
+  the application; unsigned identity headers are ignored.
+- Browser mutations require JSON plus a custom CSRF header and pass origin/fetch
+  metadata checks.
+- PostgreSQL schema changes run only through Alembic.
+- Activity and sync audit records attribute authenticated operator email.
 
 ## Core records
 
@@ -55,4 +61,4 @@ precedence over later imports.
 2. Gmail OAuth with draft creation only.
 3. Reply and meeting detection to exit a sequence.
 4. Granola metadata enrichment when the template headings are absent.
-5. Managed Postgres and authenticated production deployment.
+5. Approved central Pulumi resources and a protected staging deployment.

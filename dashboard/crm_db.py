@@ -1,8 +1,9 @@
-"""SQLite-backed CRM for the Gemifi Command Center.
+"""Database-backed CRM for the Gemifi Command Center.
 
 Attio remains the production CRM while this database runs in shadow mode.
 External integrations may import data, but this module never writes to Attio
-or sends email.
+or sends email. SQLite remains available for local development and unit tests;
+production uses PostgreSQL through ``DATABASE_URL``.
 """
 
 from __future__ import annotations
@@ -12,8 +13,11 @@ import os
 import re
 import sqlite3
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +47,10 @@ PRIORITIES = [
 
 FIRM_TYPES = ["Unknown", "Independent RIA", "Captive / BD", "CPA firm", "Other"]
 
+_CURRENT_ACTOR: ContextVar[str | None] = ContextVar(
+    "command_center_actor", default=None
+)
+
 
 def utcnow() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
@@ -53,18 +61,113 @@ def db_path() -> Path:
     return Path(configured).expanduser() if configured else DEFAULT_DB_PATH
 
 
-def connect(path: str | Path | None = None) -> sqlite3.Connection:
-    target = Path(path) if path else db_path()
+def database_url() -> str | None:
+    return os.environ.get("DATABASE_URL") or None
+
+
+def database_label() -> str:
+    return "PostgreSQL (DATABASE_URL)" if database_url() else str(db_path())
+
+
+@contextmanager
+def actor_context(email: str | None):
+    """Attribute CRM changes made during one authenticated request."""
+    token = _CURRENT_ACTOR.set(email)
+    try:
+        yield
+    finally:
+        _CURRENT_ACTOR.reset(token)
+
+
+def _postgres_dsn(value: str) -> str:
+    if value.startswith("postgresql+psycopg://"):
+        return value.replace("postgresql+psycopg://", "postgresql://", 1)
+    if value.startswith("postgres://"):
+        return value.replace("postgres://", "postgresql://", 1)
+    return value
+
+
+def _postgres_sql(statement: str) -> str:
+    """Translate this module's DB-API qmark parameters for Psycopg."""
+    return statement.replace("?", "%s")
+
+
+class DatabaseConnection:
+    """Small compatibility wrapper for sqlite3 and Psycopg connections."""
+
+    def __init__(self, raw: Any, dialect: str):
+        self.raw = raw
+        self.dialect = dialect
+
+    def execute(self, statement: str, parameters=None):
+        sql = _postgres_sql(statement) if self.dialect == "postgresql" else statement
+        return self.raw.execute(sql, parameters or ())
+
+    def executescript(self, script: str):
+        if self.dialect != "sqlite":
+            raise RuntimeError("Schema changes must run through Alembic on PostgreSQL")
+        return self.raw.executescript(script)
+
+    def commit(self) -> None:
+        self.raw.commit()
+
+    def rollback(self) -> None:
+        self.raw.rollback()
+
+    def close(self) -> None:
+        self.raw.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        try:
+            self.rollback() if exc_type else self.commit()
+        finally:
+            self.close()
+        return False
+
+
+def connect(path: str | Path | None = None) -> DatabaseConnection:
+    if path is None and database_url():
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as exc:
+            raise RuntimeError(
+                "PostgreSQL requires the psycopg dependency; install requirements.txt"
+            ) from exc
+        raw = psycopg.connect(
+            _postgres_dsn(database_url() or ""),
+            connect_timeout=int(os.environ.get("DATABASE_CONNECT_TIMEOUT", "10")),
+            row_factory=dict_row,
+        )
+        return DatabaseConnection(raw, "postgresql")
+
+    target = Path(path) if path is not None else db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(target, timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
-    return conn
+    raw = sqlite3.connect(target, timeout=30)
+    raw.row_factory = sqlite3.Row
+    raw.execute("PRAGMA foreign_keys = ON")
+    raw.execute("PRAGMA journal_mode = WAL")
+    return DatabaseConnection(raw, "sqlite")
 
 
-def init_db(path: str | Path | None = None) -> Path:
-    target = Path(path) if path else db_path()
+def init_db(path: str | Path | None = None) -> Path | str:
+    if path is None and database_url():
+        try:
+            with connect() as conn:
+                conn.execute("SELECT 1 FROM alembic_version LIMIT 1").fetchone()
+                conn.execute("SELECT 1 FROM settings LIMIT 1").fetchone()
+                _seed_settings(conn)
+                _seed_sequences(conn)
+        except Exception as exc:
+            raise RuntimeError(
+                "PostgreSQL schema is not ready; run `python3 -m alembic upgrade head`"
+            ) from exc
+        return "PostgreSQL"
+
+    target = Path(path) if path is not None else db_path()
     with connect(target) as conn:
         conn.executescript(
             """
@@ -172,6 +275,7 @@ def init_db(path: str | Path | None = None) -> Path:
                 kind TEXT NOT NULL,
                 title TEXT NOT NULL,
                 detail TEXT,
+                actor_email TEXT,
                 occurred_at TEXT NOT NULL
             );
 
@@ -182,6 +286,7 @@ def init_db(path: str | Path | None = None) -> Path:
                 imported_count INTEGER NOT NULL DEFAULT 0,
                 skipped_count INTEGER NOT NULL DEFAULT 0,
                 error TEXT,
+                actor_email TEXT,
                 started_at TEXT NOT NULL,
                 finished_at TEXT
             );
@@ -193,12 +298,23 @@ def init_db(path: str | Path | None = None) -> Path:
             );
             """
         )
+        _upgrade_sqlite_columns(conn)
         _seed_settings(conn)
         _seed_sequences(conn)
     return target
 
 
-def _seed_settings(conn: sqlite3.Connection) -> None:
+def _upgrade_sqlite_columns(conn: DatabaseConnection) -> None:
+    """Apply additive local-only compatibility changes to existing SQLite files."""
+    activities = {row["name"] for row in conn.execute("PRAGMA table_info(activities)")}
+    if "actor_email" not in activities:
+        conn.execute("ALTER TABLE activities ADD COLUMN actor_email TEXT")
+    sync_runs = {row["name"] for row in conn.execute("PRAGMA table_info(sync_runs)")}
+    if "actor_email" not in sync_runs:
+        conn.execute("ALTER TABLE sync_runs ADD COLUMN actor_email TEXT")
+
+
+def _seed_settings(conn: DatabaseConnection) -> None:
     now = utcnow()
     defaults = {
         "shadow_mode": "1",
@@ -208,12 +324,15 @@ def _seed_settings(conn: sqlite3.Connection) -> None:
     }
     for key, value in defaults.items():
         conn.execute(
-            "INSERT OR IGNORE INTO settings(key, value, updated_at) VALUES (?, ?, ?)",
+            """
+            INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?)
+            ON CONFLICT DO NOTHING
+            """,
             (key, value, now),
         )
 
 
-def _seed_sequences(conn: sqlite3.Connection) -> None:
+def _seed_sequences(conn: DatabaseConnection) -> None:
     now = utcnow()
     sequences = [
         {
@@ -341,9 +460,10 @@ Shane""",
     for sequence in sequences:
         conn.execute(
             """
-            INSERT OR IGNORE INTO sequence_templates
+            INSERT INTO sequence_templates
                 (id, name, audience, description, active, created_at, updated_at)
             VALUES (?, ?, ?, ?, 1, ?, ?)
+            ON CONFLICT DO NOTHING
             """,
             (
                 sequence["id"],
@@ -357,10 +477,11 @@ Shane""",
         for position, delay_days, subject, body in sequence["steps"]:
             conn.execute(
                 """
-                INSERT OR IGNORE INTO sequence_steps
+                INSERT INTO sequence_steps
                     (id, sequence_id, position, delay_days, subject_template,
                      body_template, requires_manual_review)
                 VALUES (?, ?, ?, ?, ?, ?, 1)
+                ON CONFLICT DO NOTHING
                 """,
                 (
                     f"{sequence['id']}-step-{position}",
@@ -383,12 +504,12 @@ def _clean(value):
     return value
 
 
-def _dict(row: sqlite3.Row | None):
+def _dict(row: object | None):
     return dict(row) if row else None
 
 
 def log_activity(
-    conn: sqlite3.Connection,
+    conn: DatabaseConnection,
     prospect_id: str | None,
     kind: str,
     title: str,
@@ -396,15 +517,25 @@ def log_activity(
 ) -> None:
     conn.execute(
         """
-        INSERT INTO activities(id, prospect_id, kind, title, detail, occurred_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO activities(
+            id, prospect_id, kind, title, detail, actor_email, occurred_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (str(uuid.uuid4()), prospect_id, kind, title, detail, utcnow()),
+        (
+            str(uuid.uuid4()),
+            prospect_id,
+            kind,
+            title,
+            detail,
+            _CURRENT_ACTOR.get(),
+            utcnow(),
+        ),
     )
 
 
 def upsert_prospect(
-    conn: sqlite3.Connection,
+    conn: DatabaseConnection,
     payload: dict,
     *,
     source: str = "manual",
@@ -500,7 +631,7 @@ def upsert_prospect(
     return get_prospect(conn, prospect_id), created
 
 
-def update_prospect(conn: sqlite3.Connection, prospect_id: str, payload: dict) -> dict:
+def update_prospect(conn: DatabaseConnection, prospect_id: str, payload: dict) -> dict:
     row = conn.execute("SELECT * FROM prospects WHERE id = ?", (prospect_id,)).fetchone()
     if not row:
         raise KeyError("prospect not found")
@@ -546,7 +677,7 @@ def update_prospect(conn: sqlite3.Connection, prospect_id: str, payload: dict) -
     return get_prospect(conn, prospect_id)
 
 
-def get_prospect(conn: sqlite3.Connection, prospect_id: str) -> dict:
+def get_prospect(conn: DatabaseConnection, prospect_id: str) -> dict:
     row = conn.execute("SELECT * FROM prospects WHERE id = ?", (prospect_id,)).fetchone()
     if not row:
         raise KeyError("prospect not found")
@@ -567,7 +698,7 @@ def get_prospect(conn: sqlite3.Connection, prospect_id: str) -> dict:
         dict(activity)
         for activity in conn.execute(
             """
-            SELECT kind, title, detail, occurred_at
+            SELECT kind, title, detail, actor_email, occurred_at
             FROM activities WHERE prospect_id = ?
             ORDER BY occurred_at DESC LIMIT 30
             """,
@@ -578,7 +709,7 @@ def get_prospect(conn: sqlite3.Connection, prospect_id: str) -> dict:
 
 
 def list_prospects(
-    conn: sqlite3.Connection,
+    conn: DatabaseConnection,
     *,
     stage: str | None = None,
     search: str | None = None,
@@ -626,7 +757,7 @@ def list_prospects(
     return out
 
 
-def summary(conn: sqlite3.Connection) -> dict:
+def summary(conn: DatabaseConnection) -> dict:
     today = date.today().isoformat()
     counts = {
         row["stage"]: row["count"]
@@ -692,7 +823,7 @@ def summary(conn: sqlite3.Connection) -> dict:
     }
 
 
-def save_note(conn: sqlite3.Connection, prospect_id: str, payload: dict) -> tuple[dict, bool]:
+def save_note(conn: DatabaseConnection, prospect_id: str, payload: dict) -> tuple[dict, bool]:
     external_id = payload.get("external_granola_id")
     row = None
     if external_id:
@@ -764,7 +895,7 @@ def save_note(conn: sqlite3.Connection, prospect_id: str, payload: dict) -> tupl
     ), created
 
 
-def list_sequences(conn: sqlite3.Connection) -> list[dict]:
+def list_sequences(conn: DatabaseConnection) -> list[dict]:
     sequences = []
     rows = conn.execute(
         "SELECT * FROM sequence_templates WHERE active = 1 ORDER BY name"
@@ -803,7 +934,7 @@ def _render_template(template: str, prospect: dict) -> str:
 
 
 def enroll_prospect(
-    conn: sqlite3.Connection,
+    conn: DatabaseConnection,
     prospect_id: str,
     sequence_id: str | None = None,
     *,
@@ -895,7 +1026,7 @@ def _business_day(value: datetime) -> datetime:
     return value
 
 
-def get_enrollment(conn: sqlite3.Connection, enrollment_id: str) -> dict:
+def get_enrollment(conn: DatabaseConnection, enrollment_id: str) -> dict:
     row = conn.execute(
         """
         SELECT e.*, s.name AS sequence_name
@@ -920,7 +1051,7 @@ def get_enrollment(conn: sqlite3.Connection, enrollment_id: str) -> dict:
     return out
 
 
-def list_drafts(conn: sqlite3.Connection, status: str | None = None) -> list[dict]:
+def list_drafts(conn: DatabaseConnection, status: str | None = None) -> list[dict]:
     where, args = "", []
     if status:
         where, args = "WHERE d.status = ?", [status]
@@ -941,7 +1072,7 @@ def list_drafts(conn: sqlite3.Connection, status: str | None = None) -> list[dic
     ]
 
 
-def update_draft(conn: sqlite3.Connection, draft_id: str, payload: dict) -> dict:
+def update_draft(conn: DatabaseConnection, draft_id: str, payload: dict) -> dict:
     row = conn.execute("SELECT * FROM followup_drafts WHERE id = ?", (draft_id,)).fetchone()
     if not row:
         raise KeyError("draft not found")
@@ -969,21 +1100,21 @@ def update_draft(conn: sqlite3.Connection, draft_id: str, payload: dict) -> dict
     )
 
 
-def start_sync(conn: sqlite3.Connection, source: str) -> str:
+def start_sync(conn: DatabaseConnection, source: str) -> str:
     sync_id = f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}-{uuid.uuid4().hex[:8]}"
     conn.execute(
         """
-        INSERT INTO sync_runs(id, source, status, started_at)
-        VALUES (?, ?, 'running', ?)
+        INSERT INTO sync_runs(id, source, status, actor_email, started_at)
+        VALUES (?, ?, 'running', ?, ?)
         """,
-        (sync_id, source, utcnow()),
+        (sync_id, source, _CURRENT_ACTOR.get(), utcnow()),
     )
     conn.commit()
     return sync_id
 
 
 def finish_sync(
-    conn: sqlite3.Connection,
+    conn: DatabaseConnection,
     sync_id: str,
     *,
     imported: int = 0,

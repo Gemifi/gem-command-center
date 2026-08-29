@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+**/.env
+**/.env.*
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+data/*.db
+data/*.db-shm
+data/*.db-wal
+dashboard/calendar_cache.json
+gha-creds-*.json

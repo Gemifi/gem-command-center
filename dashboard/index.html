@@ -729,8 +729,8 @@
     </section>`;
 
   /* ---- Pulse (editable issue table, localStorage-backed) ---- */
-  const PULSE_KEY='gemifi_pulse_v1';
-  const PULSE_CLEARED_KEY='gemifi_pulse_cleared_v1';
+  const PULSE_KEY='gemifi_pulse_v1'; // gitleaks:allow — localStorage namespace
+  const PULSE_CLEARED_KEY='gemifi_pulse_cleared_v1'; // gitleaks:allow — localStorage namespace
   if(localStorage.getItem(PULSE_KEY)===null) localStorage.setItem(PULSE_KEY, JSON.stringify(D.pulse||[]));
   const pulseGet=()=>{ try{ return JSON.parse(localStorage.getItem(PULSE_KEY))||[]; }catch(e){ return []; } };
   const pulseSet=v=>localStorage.setItem(PULSE_KEY, JSON.stringify(v));
@@ -1143,12 +1143,12 @@
       if(nl){
         history.push({role:'user', content:text});
         const r=await (await fetch('/api/chat',{method:'POST',
-          headers:{'Content-Type':'application/json'},
+          headers:{'Content-Type':'application/json','X-Command-Center-CSRF':'1'},
           body:JSON.stringify({messages:history})})).json();
         reply=r.reply; actions=r.actions; history.push({role:'assistant', content:reply});
       } else {
         const r=await (await fetch('/api/exec',{method:'POST',
-          headers:{'Content-Type':'application/json'},
+          headers:{'Content-Type':'application/json','X-Command-Center-CSRF':'1'},
           body:JSON.stringify({command:text})})).json();
         reply=r.output;
       }
