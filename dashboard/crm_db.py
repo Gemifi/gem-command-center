@@ -87,6 +87,17 @@ def _postgres_dsn(value: str) -> str:
     return value
 
 
+def _database_connect_timeout(environ=None) -> int:
+    values = os.environ if environ is None else environ
+    try:
+        timeout = int(values.get("DATABASE_CONNECT_TIMEOUT", "10"))
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("DATABASE_CONNECT_TIMEOUT must be a positive integer") from exc
+    if timeout < 1:
+        raise RuntimeError("DATABASE_CONNECT_TIMEOUT must be a positive integer")
+    return timeout
+
+
 def _postgres_sql(statement: str) -> str:
     """Translate this module's DB-API qmark parameters for Psycopg."""
     return statement.replace("?", "%s")
@@ -149,7 +160,7 @@ def connect(path: str | Path | None = None) -> DatabaseConnection:
             ) from exc
         raw = psycopg.connect(
             _postgres_dsn(database_url() or ""),
-            connect_timeout=int(os.environ.get("DATABASE_CONNECT_TIMEOUT", "10")),
+            connect_timeout=_database_connect_timeout(),
             row_factory=dict_row,
         )
         return DatabaseConnection(raw, "postgresql")

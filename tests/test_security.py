@@ -1,5 +1,8 @@
 import sys
+import threading
+import types
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -69,6 +72,51 @@ class SecurityTestCase(unittest.TestCase):
                     "COMMAND_CENTER_ALLOWED_DOMAIN": "gemifi.co",
                 },
             )
+
+    def test_iap_verification_is_concurrent_after_request_initialization(self):
+        verifier_barrier = threading.Barrier(2)
+
+        def verify_concurrently(token, request, **kwargs):
+            verifier_barrier.wait(timeout=2)
+            return {"token": token}
+
+        verify = mock.Mock(side_effect=verify_concurrently)
+        cachecontrol_module = types.ModuleType("cachecontrol")
+        requests_module = types.ModuleType("requests")
+        google_module = types.ModuleType("google")
+        google_auth_module = types.ModuleType("google.auth")
+        google_transport_module = types.ModuleType("google.auth.transport")
+        google_requests_module = types.ModuleType("google.auth.transport.requests")
+        google_oauth2_module = types.ModuleType("google.oauth2")
+        id_token_module = types.ModuleType("google.oauth2.id_token")
+        id_token_module.verify_token = verify
+        google_transport_module.requests = google_requests_module
+        google_auth_module.transport = google_transport_module
+        google_oauth2_module.id_token = id_token_module
+        google_module.auth = google_auth_module
+        google_module.oauth2 = google_oauth2_module
+        fake_modules = {
+            "cachecontrol": cachecontrol_module,
+            "requests": requests_module,
+            "google": google_module,
+            "google.auth": google_auth_module,
+            "google.auth.transport": google_transport_module,
+            "google.auth.transport.requests": google_requests_module,
+            "google.oauth2": google_oauth2_module,
+            "google.oauth2.id_token": id_token_module,
+        }
+
+        with mock.patch.dict(sys.modules, fake_modules):
+            with mock.patch.object(security, "_IAP_REQUEST", object()):
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    futures = [
+                        executor.submit(security.verify_iap_jwt, token, "audience")
+                        for token in ("first", "second")
+                    ]
+                    results = [future.result(timeout=3) for future in futures]
+
+        self.assertEqual([{"token": "first"}, {"token": "second"}], results)
+        self.assertEqual(2, verify.call_count)
 
     def test_mutations_require_json_and_csrf_header(self):
         valid, reason = security.validate_mutation_request(

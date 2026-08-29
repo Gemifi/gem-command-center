@@ -24,6 +24,15 @@ class CrmTestCase(unittest.TestCase):
         self.conn.close()
         self.tmp.cleanup()
 
+    def test_database_connect_timeout_requires_a_positive_integer(self):
+        self.assertEqual(10, crm_db._database_connect_timeout({}))
+        for value in ("slow", "0", "-1"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(RuntimeError, "positive integer"):
+                    crm_db._database_connect_timeout(
+                        {"DATABASE_CONNECT_TIMEOUT": value}
+                    )
+
     def add_prospect(self, **overrides):
         payload = {
             "full_name": "Avery Advisor",

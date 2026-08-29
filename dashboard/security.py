@@ -75,12 +75,14 @@ def verify_iap_jwt(token: str, audience: str) -> dict:
         if _IAP_REQUEST is None:
             session = cachecontrol.CacheControl(requests.Session())
             _IAP_REQUEST = google_requests.Request(session=session)
-        return id_token.verify_token(
-            token,
-            _IAP_REQUEST,
-            audience=audience,
-            certs_url=IAP_CERTS_URL,
-        )
+        request = _IAP_REQUEST
+
+    return id_token.verify_token(
+        token,
+        request,
+        audience=audience,
+        certs_url=IAP_CERTS_URL,
+    )
 
 
 def authenticate(headers, environ=None) -> Identity:
