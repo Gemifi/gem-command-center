@@ -16,6 +16,15 @@ second hosting stack.
 | Database user | dedicated per environment | dedicated per environment |
 | Authentication | direct Cloud Run IAP | direct Cloud Run IAP |
 
+The Pulumi resource names are:
+
+- Runtime service account: `gem-command-center-staging` / `gem-command-center-production`.
+- GitHub deploy service account: `gem-cc-deploy-staging` / `gem-cc-deploy-production`.
+- Database URL secret: `gem-command-center-database-url-staging` /
+  `gem-command-center-database-url-production`.
+- Workload Identity pool: `gem-command-center-staging` /
+  `gem-command-center-production`.
+
 Use the existing Artifact Registry repository in `us-central1`; the deployment
 workflow publishes immutable `gem-command-center:<commit-sha>` images.
 
@@ -56,8 +65,10 @@ COMMAND_CENTER_AUTH_MODE=iap
 COMMAND_CENTER_ALLOWED_DOMAIN=gemifi.co
 IAP_AUDIENCE=/projects/PROJECT_NUMBER/locations/us-central1/services/SERVICE_NAME
 HOST=0.0.0.0
-PORT=8080
 ```
+
+Cloud Run injects `PORT=8080`; Pulumi configures the ingress container port but
+does not override that reserved environment variable.
 
 Attach `DATABASE_URL` by Secret Manager reference. Never store the URL or DB
 password in GitHub variables, workflow arguments, Pulumi plaintext config, or
