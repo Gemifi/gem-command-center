@@ -49,6 +49,24 @@ class PostgresCrmTestCase(unittest.TestCase):
         self.assertEqual(4, len(enrollment["drafts"]))
         self.assertEqual("pending_approval", enrollment["drafts"][0]["status"])
 
+    def test_startup_rejects_an_outdated_migration_head(self):
+        with crm_db.connect() as conn:
+            current_head = conn.execute(
+                "SELECT version_num FROM alembic_version"
+            ).fetchone()["version_num"]
+            conn.execute(
+                "UPDATE alembic_version SET version_num = ?", ("outdated-test",)
+            )
+
+        try:
+            with self.assertRaisesRegex(RuntimeError, "schema is not ready"):
+                crm_db.init_db()
+        finally:
+            with crm_db.connect() as conn:
+                conn.execute(
+                    "UPDATE alembic_version SET version_num = ?", (current_head,)
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

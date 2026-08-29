@@ -92,6 +92,16 @@ def _postgres_sql(statement: str) -> str:
     return statement.replace("?", "%s")
 
 
+def _expected_alembic_heads() -> set[str]:
+    """Load the migration heads that the running application expects."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(ROOT / "migrations"))
+    return set(ScriptDirectory.from_config(config).get_heads())
+
+
 class DatabaseConnection:
     """Small compatibility wrapper for sqlite3 and Psycopg connections."""
 
@@ -157,7 +167,14 @@ def init_db(path: str | Path | None = None) -> Path | str:
     if path is None and database_url():
         try:
             with connect() as conn:
-                conn.execute("SELECT 1 FROM alembic_version LIMIT 1").fetchone()
+                current_heads = {
+                    str(row["version_num"])
+                    for row in conn.execute(
+                        "SELECT version_num FROM alembic_version"
+                    ).fetchall()
+                }
+                if current_heads != _expected_alembic_heads():
+                    raise RuntimeError("PostgreSQL migrations are not at the current head")
                 conn.execute("SELECT 1 FROM settings LIMIT 1").fetchone()
                 _seed_settings(conn)
                 _seed_sequences(conn)

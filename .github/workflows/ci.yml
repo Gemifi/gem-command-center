@@ -27,6 +27,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -36,7 +38,7 @@ jobs:
       - name: Compile
         run: python3 -m compileall -q dashboard migrations tests
       - name: Unit tests
-        run: python3 -m unittest discover -s tests -p 'test_crm.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Migrate PostgreSQL
         env:
           DATABASE_URL: postgresql://command_center:command-center-test-only@localhost:5432/command_center_test
@@ -50,6 +52,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pypa/gh-action-pip-audit@v1.1.0
         with:
           inputs: requirements.txt

@@ -11,7 +11,9 @@ from __future__ import annotations
 import functools
 import json
 import os
+import socket
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,6 +35,10 @@ PORT = int(os.environ.get("PORT", "8765"))
 MODEL = os.environ.get("GEMIFI_TERMINAL_MODEL", "claude-sonnet-4-6")
 PY = sys.executable
 REQUEST_LIMITER = security.RateLimiter()
+
+
+class RequestBodyTimeout(Exception):
+    """Raised when a client does not deliver its declared body on time."""
 
 
 def _lookup_prospect(conn, who: str):
@@ -361,9 +367,52 @@ class Handler(SimpleHTTPRequestHandler):
             raise ValueError("Invalid Content-Length")
         if length > 2_000_000:
             raise ValueError("Request body is too large")
-        return json.loads(self.rfile.read(length).decode() or "{}")
+        try:
+            timeout_seconds = float(
+                os.environ.get("REQUEST_BODY_TIMEOUT_SECONDS", "10")
+            )
+        except ValueError:
+            timeout_seconds = 10
+        timeout_seconds = min(max(timeout_seconds, 0.1), 60)
+        deadline = time.monotonic() + timeout_seconds
+        previous_timeout = self.connection.gettimeout()
+        remaining = length
+        chunks = []
+        read = getattr(self.rfile, "read1", self.rfile.read)
+        try:
+            while remaining:
+                seconds_left = deadline - time.monotonic()
+                if seconds_left <= 0:
+                    raise RequestBodyTimeout
+                self.connection.settimeout(seconds_left)
+                try:
+                    chunk = read(min(remaining, 64 * 1024))
+                except (TimeoutError, socket.timeout) as exc:
+                    raise RequestBodyTimeout from exc
+                if not chunk:
+                    raise ValueError("Incomplete request body")
+                chunks.append(chunk)
+                remaining -= len(chunk)
+        finally:
+            try:
+                self.connection.settimeout(previous_timeout)
+            except OSError:
+                pass
+
+        try:
+            decoded = b"".join(chunks).decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Request body must be UTF-8") from exc
+        return json.loads(decoded or "{}")
 
     def _error(self, exc: Exception):
+        if isinstance(exc, RequestBodyTimeout):
+            security.log_event(
+                "security_request_body_timeout",
+                method=self.command,
+                path=urllib.parse.urlparse(self.path).path,
+            )
+            return self._json({"error": "request body timed out"}, 408)
         if isinstance(exc, KeyError):
             return self._json({"error": str(exc).strip("'")}, 404)
         if isinstance(exc, ValueError):
