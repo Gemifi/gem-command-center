@@ -15,8 +15,9 @@ This is a better fit than the alternatives:
 - **Railway** is a quick prototype path, but it would add a second platform,
   identity model, secret store, database backup surface, and vendor bill beside
   Gemifi's established GCP operations.
-- **Cloud Run + Cloud SQL** reuses Gemifi's current Artifact Registry, IAM/WIF,
-  central Pulumi, Cloud Logging, backups, and release conventions.
+- **Cloud Run + Cloud SQL** reuses Gemifi's Artifact Registry platform, IAM/WIF,
+  central Pulumi, Cloud Logging, backups, and release conventions while keeping
+  Command Center images in a dedicated repository.
 
 Use direct Cloud Run IAP. It protects both the `run.app` endpoint and any future
 load-balancer path without requiring a load balancer for this low-traffic

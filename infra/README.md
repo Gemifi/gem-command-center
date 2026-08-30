@@ -11,6 +11,7 @@ second hosting stack.
 | Region | `us-central1` | `us-central1` |
 | Cloud Run service | `gem-command-center-staging` | `gem-command-center-production` |
 | Migration job | `gem-command-center-migrate-staging` | `gem-command-center-migrate-production` |
+| Artifact Registry repository | `gem-command-center-staging` | `gem-command-center-production` |
 | Cloud SQL instance | `gem-staging` | `gem-production` |
 | PostgreSQL database | `command_center` | `command_center` |
 | Database user | dedicated per environment | dedicated per environment |
@@ -25,8 +26,9 @@ The Pulumi resource names are:
 - Workload Identity pool: `gem-command-center-staging` /
   `gem-command-center-production`.
 
-Use the existing Artifact Registry repository in `us-central1`; the deployment
-workflow publishes immutable `gem-command-center:<commit-sha>` images.
+Use the dedicated Artifact Registry repository in `us-central1`; the deployment
+workflow publishes immutable `gem-command-center:<commit-sha>` images without
+write access to Gemifi's API or Agent Ops repositories.
 
 The database is isolated at the PostgreSQL database/user boundary. Do not place
 these tables in the product database or share the product application's DB
@@ -52,6 +54,8 @@ The infrastructure change must create:
   two instances, concurrency 10, 1 CPU, 512 MiB memory, and `/healthz` probes.
 - A Cloud Run migration job using the same image, database secret, Cloud SQL
   attachment, and command `python3 -m alembic upgrade head`.
+- A dedicated Artifact Registry Docker repository whose writer role is limited
+  to the Command Center deployment identity.
 - IAP access for the approved Gemifi user/group only. The application also
   verifies the signed IAP JWT and exact `@gemifi.co` email domain.
 - Cloud Logging-based alerts for startup failures, 5xx responses, migration job
