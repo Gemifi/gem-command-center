@@ -19,7 +19,11 @@
 
   async function api(path, options) {
     const request = { ...(options || {}) };
-    request.headers = { "Content-Type": "application/json", ...(request.headers || {}) };
+    request.headers = {
+      "Content-Type": "application/json",
+      "X-Command-Center-CSRF": "1",
+      ...(request.headers || {}),
+    };
     const response = await fetch(path, request);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {

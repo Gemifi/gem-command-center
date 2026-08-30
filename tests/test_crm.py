@@ -24,6 +24,15 @@ class CrmTestCase(unittest.TestCase):
         self.conn.close()
         self.tmp.cleanup()
 
+    def test_database_connect_timeout_requires_a_positive_integer(self):
+        self.assertEqual(10, crm_db._database_connect_timeout({}))
+        for value in ("slow", "0", "-1"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(RuntimeError, "positive integer"):
+                    crm_db._database_connect_timeout(
+                        {"DATABASE_CONNECT_TIMEOUT": value}
+                    )
+
     def add_prospect(self, **overrides):
         payload = {
             "full_name": "Avery Advisor",
@@ -58,6 +67,12 @@ class CrmTestCase(unittest.TestCase):
         self.assertEqual(prospect["id"], updated["id"])
         self.assertEqual("Manual hook", updated["unique_hook"])
         self.assertEqual("Demo'd", updated["stage"])
+
+    def test_activity_records_authenticated_actor(self):
+        with crm_db.actor_context("operator@gemifi.co"):
+            prospect = self.add_prospect(email="actor-test@example.com")
+        loaded = crm_db.get_prospect(self.conn, prospect["id"])
+        self.assertEqual("operator@gemifi.co", loaded["activities"][0]["actor_email"])
 
     def test_sequence_enrollment_creates_four_local_drafts(self):
         prospect = self.add_prospect()
