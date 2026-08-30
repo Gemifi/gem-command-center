@@ -10,10 +10,6 @@ on:
         options:
           - staging
           - production
-      ref:
-        description: Git ref or commit SHA to deploy
-        required: true
-        type: string
 
 concurrency:
   group: command-center-deploy-${{ inputs.deploy }}
@@ -36,11 +32,11 @@ jobs:
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_SERVICE_ACCOUNT_EMAIL: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
     steps:
-      - name: Check out requested ref
+      - name: Check out protected workflow ref
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ github.sha }}
 
       - name: Validate deployment configuration
         id: source
@@ -53,7 +49,12 @@ jobs:
               exit 1
             fi
           done
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          source_sha="$(git rev-parse HEAD)"
+          if [[ "$source_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error title=Unexpected deployment source::Checked out source does not match the protected workflow SHA"
+            exit 1
+          fi
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
